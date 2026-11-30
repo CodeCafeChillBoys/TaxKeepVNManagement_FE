@@ -4049,8 +4049,6 @@ function FeeConfigsTab() {
 
 function PlatformPolicyTab() {
   const [policy, setPolicy] = useState({
-    expertMinFeeVnd: 100000,
-    expertMaxFeeVnd: 2000000,
     bookingSlotHoldMinutes: 10,
     bookingMinLeadTimeHours: 4,
     expertConfirmTimeoutHours: 2,
@@ -4084,8 +4082,6 @@ function PlatformPolicyTab() {
       const data = await expertService.getPlatformPolicy()
       if (data) {
         setPolicy({
-          expertMinFeeVnd: data.expertMinFeeVnd ?? 100000,
-          expertMaxFeeVnd: data.expertMaxFeeVnd ?? 2000000,
           bookingSlotHoldMinutes: data.bookingSlotHoldMinutes ?? 10,
           bookingMinLeadTimeHours: data.bookingMinLeadTimeHours ?? 4,
           expertConfirmTimeoutHours: data.expertConfirmTimeoutHours ?? 2,
@@ -4123,10 +4119,6 @@ function PlatformPolicyTab() {
 
   const handleSubmit = async (e) => {
     e.preventDefault()
-    if (Number(policy.expertMinFeeVnd) > Number(policy.expertMaxFeeVnd)) {
-      showNotice('warning', 'Thông số chưa hợp lệ', 'Phí tối thiểu không được lớn hơn phí tối đa.')
-      return
-    }
     if (Number(policy.cancelFullRefundHours) < Number(policy.cancelPartialRefundHours)) {
       showNotice(
         'warning',
@@ -4139,8 +4131,6 @@ function PlatformPolicyTab() {
     setSaving(true)
     try {
       const payload = {
-        expertMinFeeVnd: Number(policy.expertMinFeeVnd),
-        expertMaxFeeVnd: Number(policy.expertMaxFeeVnd),
         bookingSlotHoldMinutes: Number(policy.bookingSlotHoldMinutes),
         bookingMinLeadTimeHours: Number(policy.bookingMinLeadTimeHours),
         expertConfirmTimeoutHours: Number(policy.expertConfirmTimeoutHours),
@@ -4231,26 +4221,6 @@ function PlatformPolicyTab() {
                 min={50000}
                 value={policy.expertMinWithdrawalVnd}
                 onChange={(e) => handleChange('expertMinWithdrawalVnd', e.target.value)}
-              />
-            </div>
-
-            <div className="flex flex-col gap-1">
-              <Label>Phí tư vấn tối thiểu (VNĐ)</Label>
-              <Input
-                type="number"
-                step={10000}
-                value={policy.expertMinFeeVnd}
-                onChange={(e) => handleChange('expertMinFeeVnd', e.target.value)}
-              />
-            </div>
-
-            <div className="flex flex-col gap-1">
-              <Label>Phí tư vấn tối đa (VNĐ)</Label>
-              <Input
-                type="number"
-                step={50000}
-                value={policy.expertMaxFeeVnd}
-                onChange={(e) => handleChange('expertMaxFeeVnd', e.target.value)}
               />
             </div>
           </CardContent>
