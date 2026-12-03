@@ -51,7 +51,7 @@ export function TaxParamTable({ items, isLoading, hasFilter, togglingId, onView,
         </thead>
         <tbody className="divide-y divide-surface-container-high/40">
           {items.map((item) => {
-            const meta = getConfigMeta(item.configKey, item.appliesFromYear)
+            const meta = getConfigMeta(item.configKey, item.appliesFromYear, item.description)
             const isToggling = togglingId === item.configId
             return (
               <tr
@@ -67,12 +67,9 @@ export function TaxParamTable({ items, isLoading, hasFilter, togglingId, onView,
                       <span className="material-symbols-outlined text-[20px]">{meta.icon}</span>
                     </div>
                     <div className="flex flex-col min-w-0">
-                      <span className="font-bold text-xs text-on-surface leading-snug">{meta.title}</span>
+                      <span className="font-bold text-xs text-on-surface leading-snug" title={item.configKey}>{meta.title}</span>
                       <span className="mt-1 w-fit text-[10px] px-2 py-0.5 rounded-md bg-surface-container text-on-surface-variant font-medium">
                         {meta.group}
-                      </span>
-                      <span className="mt-1 font-mono text-[10px] text-on-surface-variant/80 truncate" title={item.configKey}>
-                        {item.configKey}
                       </span>
                     </div>
                   </div>
