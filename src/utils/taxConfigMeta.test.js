@@ -64,6 +64,12 @@ describe('getConfigMeta', () => {
     expect(m).toMatchObject({ title: 'ABC_SOMETHING', group: 'Khác', type: T.TEXT, year: null, required: false, known: false })
   })
 
+  it('key vận hành có tên tiếng Việt; key lạ lấy mô tả BE làm tên', () => {
+    expect(getConfigMeta('CHAT_MESSAGE_MAX_LENGTH')).toMatchObject({ title: 'Độ dài tối đa một tin nhắn', group: 'Chat tư vấn', type: T.TEXT, required: false })
+    expect(getConfigMeta('ESCROW_COOLDOWN_HOURS', null, 'Thời gian tạm giữ tiền (Giờ)').title).toBe('Thời gian tạm giữ tiền (Giờ)')
+    expect(getConfigMeta('ESCROW_COOLDOWN_HOURS', null, '  ').title).toBe('ESCROW_COOLDOWN_HOURS')
+  })
+
   it('key viết thường không bị nhận nhầm', () => {
     const m = getConfigMeta('pit_deduction_personal_monthly_2026')
     expect(m.known).toBe(false)

@@ -1,0 +1,25 @@
+{
+  "timestamp": "2026-12-02T07:56:55.895Z",
+  "projectRoot": "E:\\ChuyenNha\\DoAn\\FE_web",
+  "instincts": {
+    "instincts": [],
+    "version": "1.0",
+    "lastUpdated": null
+  },
+  "gitBranch": "fix/fe-web-admin-ui",
+  "lastFiles": [
+    ".claude/checkpoints/checkpoint-2026-11-24T16-08-54.json",
+    "src/components/admin/ExpertSearchConfigTab.jsx",
+    "src/components/admin/dependent-catalog/DependentRuleModal.jsx",
+    "src/components/ui/select.jsx",
+    "src/pages/admin/AdminApprovalHistoryPage.jsx",
+    "src/pages/admin/AdminDashboard.jsx",
+    "src/pages/admin/AdminDependentCatalogPage.jsx",
+    "src/pages/admin/AdminDependentRulesPage.jsx",
+    "src/pages/admin/AdminExpertManagementPage.jsx",
+    "src/services/expertSearchConfigService.js",
+    "src/services/expertSearchConfigService.test.js",
+    "src/utils/apiErrorCatalog.js",
+    "tests/system/04-admin-dependents-and-tax-params.spec.js"
+  ]
+}

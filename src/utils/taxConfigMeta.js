@@ -47,10 +47,21 @@ const KEY_RULES = [
   { re: /^TAX_SETTLEMENT_REMINDER_DAYS$/, title: 'Mốc nhắc hạn quyết toán', group: 'Hạn & nhắc nhở', icon: 'notifications_active', type: T.DAY_LIST, unit: 'ngày' },
   { re: /^TAX_SETTLEMENT_DEADLINE_MONTH$/, title: 'Tháng hạn chót', group: 'Hạn & nhắc nhở', icon: 'event', type: T.MONTH, unit: '' },
   { re: /^TAX_SETTLEMENT_DEADLINE_DAY$/, title: 'Ngày hạn chót', group: 'Hạn & nhắc nhở', icon: 'today', type: T.DAY, unit: '' },
+  // Tham số vận hành (không phải thuế): chỉ đặt tên tiếng Việt, giá trị vẫn sửa dạng văn bản như cũ
+  { re: /^CHAT_ALLOWED_ATTACHMENT_TYPES$/, title: 'Loại tệp được gửi trong chat', group: 'Chat tư vấn', icon: 'attach_file', type: T.TEXT, unit: '' },
+  { re: /^CHAT_HISTORY_DEFAULT_PAGE_SIZE$/, title: 'Số tin nhắn tải mỗi lần', group: 'Chat tư vấn', icon: 'forum', type: T.TEXT, unit: 'tin' },
+  { re: /^CHAT_HISTORY_MAX_PAGE_SIZE$/, title: 'Số tin nhắn tối đa mỗi lần tải', group: 'Chat tư vấn', icon: 'forum', type: T.TEXT, unit: 'tin' },
+  { re: /^CHAT_MAX_ATTACHMENT_URL_LENGTH$/, title: 'Độ dài tối đa đường dẫn tệp', group: 'Chat tư vấn', icon: 'link', type: T.TEXT, unit: 'ký tự' },
+  { re: /^CHAT_MESSAGE_MAX_LENGTH$/, title: 'Độ dài tối đa một tin nhắn', group: 'Chat tư vấn', icon: 'chat', type: T.TEXT, unit: 'ký tự' },
+  { re: /^CONSULTATION_ROOM_URL_BASE$/, title: 'Địa chỉ phòng họp trực tuyến', group: 'Tư vấn', icon: 'video_call', type: T.TEXT, unit: '' },
+  { re: /^DEPENDENT_PARENT_FEMALE_MAX_AGE$/, title: 'Tuổi tối đa của mẹ phải cam kết thu nhập', group: 'Người phụ thuộc', icon: 'elderly_woman', type: T.TEXT, unit: 'tuổi' },
+  { re: /^DEPENDENT_PARENT_MALE_MAX_AGE$/, title: 'Tuổi tối đa của cha phải cam kết thu nhập', group: 'Người phụ thuộc', icon: 'elderly', type: T.TEXT, unit: 'tuổi' },
+  { re: /^DEPENDENT_PARENT_MONTHLY_INCOME_LIMIT_VND$/, title: 'Trần thu nhập của cha mẹ phụ thuộc', group: 'Người phụ thuộc', icon: 'payments', type: T.TEXT, unit: 'VNĐ/tháng' },
 ]
 
 // appliesFromYear (từ API) được ưu tiên; hậu tố _YYYY trong tên key chỉ còn để đọc dữ liệu cũ.
-export function getConfigMeta(configKey, appliesFromYear = null) {
+// description: mô tả BE lưu kèm (system_configs.description), làm tên hiển thị cho key chưa khai báo ở trên.
+export function getConfigMeta(configKey, appliesFromYear = null, description = null) {
   const key = String(configKey ?? '')
   const required = /^(PIT_|TAX_SETTLEMENT_)/.test(key)
   for (const rule of KEY_RULES) {
@@ -68,7 +79,7 @@ export function getConfigMeta(configKey, appliesFromYear = null) {
       }
     }
   }
-  return { title: key, group: 'Khác', icon: 'settings', type: T.TEXT, unit: '', year: appliesFromYear ?? null, required, known: false }
+  return { title: String(description ?? '').trim() || key, group: 'Khác', icon: 'settings', type: T.TEXT, unit: '', year: appliesFromYear ?? null, required, known: false }
 }
 
 // ── Năm hiệu lực (appliesFromYear) ────────────────────────────────────────────
