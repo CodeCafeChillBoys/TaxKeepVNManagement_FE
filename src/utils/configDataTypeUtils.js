@@ -355,19 +355,24 @@ export function getConfigFriendlyInfo(key) {
 }
 
 /**
- * Từ điển ánh xạ mã Nhà cung cấp & Trạng thái khóa kết nối từ Backend (AiProvider, AiKeyStatus)
+ * Từ điển ánh xạ mã Nhà cung cấp & Trạng thái khóa kết nối đồng bộ theo Backend (AiProvider, AiKeyStatus)
  */
 export const AI_PROVIDER_LABELS = {
   GEMINI: 'Google Gemini',
   OPENAI: 'OpenAI',
   CLAUDE: 'Anthropic Claude',
-  ANTHROPIC: 'Anthropic Claude',
   DEEPSEEK: 'DeepSeek',
 }
 
+export const AI_PROVIDER_OPTIONS = Object.entries(AI_PROVIDER_LABELS).map(([value, label]) => ({
+  value,
+  label,
+}))
+
 export function formatAiProvider(provider) {
   const upper = String(provider || '').trim().toUpperCase()
-  return AI_PROVIDER_LABELS[upper] || provider || 'Google Gemini'
+  if (upper === 'ANTHROPIC') return AI_PROVIDER_LABELS.CLAUDE
+  return AI_PROVIDER_LABELS[upper] || provider || AI_PROVIDER_LABELS.GEMINI
 }
 
 export const AI_KEY_STATUS_MAP = {
@@ -376,27 +381,11 @@ export const AI_KEY_STATUS_MAP = {
     dotClass: 'bg-emerald-600',
   },
   QUOTA_EXCEEDED: {
-    label: 'Vượt hạn mức trong ngày',
-    dotClass: 'bg-amber-600',
-  },
-  COOLDOWN: {
-    label: 'Đang tạm nghỉ chờ',
-    dotClass: 'bg-amber-600',
-  },
-  EXHAUSTED: {
-    label: 'Đã hết hạn mức',
-    dotClass: 'bg-amber-600',
-  },
-  RATE_LIMITED: {
-    label: 'Giới hạn tần suất sử dụng',
+    label: 'Tạm nghỉ chờ hạn mức',
     dotClass: 'bg-amber-600',
   },
   INVALID: {
     label: 'Khóa không hợp lệ',
-    dotClass: 'bg-red-600',
-  },
-  REVOKED: {
-    label: 'Đã thu hồi',
     dotClass: 'bg-red-600',
   },
   DISABLED: {
@@ -404,6 +393,11 @@ export const AI_KEY_STATUS_MAP = {
     dotClass: 'bg-stone-400',
   },
 }
+
+export const AI_KEY_STATUS_OPTIONS = Object.entries(AI_KEY_STATUS_MAP).map(([value, info]) => ({
+  value,
+  label: info.label,
+}))
 
 export function getAiKeyStatusInfo(status, isActive = true) {
   if (!isActive) {
