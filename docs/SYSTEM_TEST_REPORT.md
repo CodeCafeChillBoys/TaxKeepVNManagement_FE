@@ -22,7 +22,8 @@
 | `04-admin-dependents-and-tax-params.spec.js` | Quy tắc hồ sơ NPT, Danh mục Nhóm & Quan hệ NPT, Tham số thuế TNCN | `ST-ADM-06` → `ST-ADM-09` | **4** |
 | `05-admin-experts-fund-and-subscriptions.spec.js` | Quản trị Chuyên gia tư vấn (7 tab), Quỹ hệ thống & Gói dịch vụ Subscription | `ST-ADM-10` → `ST-ADM-13` | **4** |
 | `06-admin-rbac-settings-and-profile.spec.js` | Phân quyền RBAC, Cấu hình hệ thống (7 tab), Hồ sơ bảo mật & Đăng xuất thu hồi JWT | `ST-ADM-14` → `ST-ADM-19` | **6** |
-| **Tổng cộng** | **Bao phủ toàn bộ 13/13 phân hệ cốt lõi trên cổng Quản trị viên** | **`ST-API` / `ST-AUTH` / `ST-ADM`** | **30** |
+| `07-admin-extended-functions.spec.js` | Xác minh Email/Reset Token, VNPay Return, Khóa AI/Failover, Prompt/Test-Render, PDF/Embedding/URL, Khung phí/Chứng chỉ/Ranking & API Quản trị chuyên sâu | `ST-ADM-20` → `ST-ADM-40` | **21** |
+| **Tổng cộng** | **Bao phủ 1-1 toàn bộ các phân hệ Quản trị viên & Cổng công khai ánh xạ `Report5_Unit Test`** | **`ST-API` / `ST-AUTH` / `ST-ADM`** | **51** |
 
 ---
 
