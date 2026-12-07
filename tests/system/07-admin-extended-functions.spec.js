@@ -51,16 +51,17 @@ test.describe('Module 7: Extended Public Auth Callbacks & Deep Admin Governance 
     skipUnlessAdminConfigured(test)
     const session = await getCachedAdminSession(request)
 
-    const apiRes = await request.get(`${E2E_CONFIG.apiBaseUrl}/api/v1/admin/ai-keys`, {
+    const apiRes = await request.get(`${E2E_CONFIG.apiBaseUrl}/ai/api/ai-keys`, {
       headers: { Authorization: `Bearer ${session.token}` },
     })
     expect(apiRes.status()).toBe(200)
 
     await openAdminRoute(page, request, '/admin/cai-dat?tab=ai-keys')
     await expect(page).toHaveURL(/tab=ai-keys/)
-    await expect(page.locator('body')).toContainText(/Gemini|API Key|Khóa kết nối/i, {
+    await expect(page.locator('body')).toContainText(/Gemini|Khóa kết nối/i, {
       timeout: 20_000,
     })
+    await expect(page.locator('th', { hasText: /Mã khóa bảo mật/i })).toHaveCount(0)
   })
 
   test('ST-ADM-24: Tax AI Prompt Templates (/admin/cai-dat?tab=ai-prompts) & variable test-render API [FN_PROMPT_01, FN_AI_PROMPT_01]', async ({
@@ -132,7 +133,7 @@ test.describe('Module 7: Extended Public Auth Callbacks & Deep Admin Governance 
     expect(await rows.count()).toBeLessThanOrEqual(10)
   })
 
-  test('ST-ADM-28: Dynamic AI & Platform System Configs (/admin/cai-dat?tab=system-configs & threshold resolve) [FN_AI_SYS_01, FN_AICONF_01]', async ({
+  test('ST-ADM-28: Dynamic AI & Platform System Configs (/admin/cai-dat?tab=ai-configs & threshold resolve) [FN_AI_SYS_01, FN_AICONF_01]', async ({
     page,
     request,
   }) => {
@@ -144,8 +145,8 @@ test.describe('Module 7: Extended Public Auth Callbacks & Deep Admin Governance 
     })
     expect([200, 404]).toContain(cfgRes.status())
 
-    await openAdminRoute(page, request, '/admin/cai-dat?tab=system-configs')
-    await expect(page).toHaveURL(/tab=system-configs/)
+    await openAdminRoute(page, request, '/admin/cai-dat?tab=ai-configs')
+    await expect(page).toHaveURL(/tab=ai-configs/)
   })
 
   test('ST-ADM-29: Admin Expert Applications, Disputes & Marketplace Configs API + UI integrity [FN_EXAPP_02, FN_EXAPP_03, FN_DISP_02, FN_SPEC_01, FN_FEECONF_01, FN_CERTCONF_01, FN_SRCCONF_01]', async ({
@@ -318,13 +319,13 @@ test.describe('Module 7: Extended Public Auth Callbacks & Deep Admin Governance 
     expect(body).toBeTruthy()
   })
 
-  test('ST-ADM-39: Gemini AI Key Failover manager exposes masked keys, priority & cooldown status [FN_AI_KEY_01]', async ({
+  test('ST-ADM-39: Gemini AI Key Failover manager exposes priority & cooldown status via Gateway [FN_AI_KEY_01]', async ({
     request,
   }) => {
     skipUnlessAdminConfigured(test)
     const session = await getCachedAdminSession(request)
 
-    const keysRes = await request.get(`${E2E_CONFIG.apiBaseUrl}/api/v1/admin/ai-keys`, {
+    const keysRes = await request.get(`${E2E_CONFIG.apiBaseUrl}/ai/api/ai-keys`, {
       headers: { Authorization: `Bearer ${session.token}` },
     })
     expect(keysRes.status()).toBe(200)
@@ -332,7 +333,6 @@ test.describe('Module 7: Extended Public Auth Callbacks & Deep Admin Governance 
     const items = body?.data?.items || body?.data || (Array.isArray(body) ? body : [])
     expect(Array.isArray(items)).toBe(true)
     if (items.length > 0) {
-      expect(items[0]).toHaveProperty('masked_api_key')
       expect(items[0]).toHaveProperty('priority')
     }
   })

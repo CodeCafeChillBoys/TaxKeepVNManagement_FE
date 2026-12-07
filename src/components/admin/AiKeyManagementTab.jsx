@@ -8,6 +8,7 @@ import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {
+  AI_KEY_STATUS_OPTIONS,
   formatAiProvider,
   getAiKeyStatusInfo,
 } from '@/utils/configDataTypeUtils'
@@ -33,7 +34,7 @@ export function AiKeyManagementTab({ onShowToast }) {
   const [isLoading, setIsLoading] = useState(true)
   const [searchQuery, setSearchQuery] = useState('')
   const debouncedSearch = useDebounce(searchQuery, 250)
-  const [filterStatus, setFilterStatus] = useState('all') // 'all' | 'ACTIVE' | 'COOLDOWN' | 'EXHAUSTED' | 'RATE_LIMITED' | 'REVOKED'
+  const [filterStatus, setFilterStatus] = useState('all')
   const [filterActive, setFilterActive] = useState('all') // 'all' | 'active' | 'inactive'
 
   // Modal State
@@ -48,7 +49,6 @@ export function AiKeyManagementTab({ onShowToast }) {
 
   // Quick Action Toggling Id
   const [togglingId, setTogglingId] = useState(null)
-  const [copiedKeyId, setCopiedKeyId] = useState(null)
 
   // Notification Modal Fallback
   const [notice, setNotice] = useState({ open: false, type: 'info', title: '', description: '' })
@@ -67,7 +67,11 @@ export function AiKeyManagementTab({ onShowToast }) {
       const data = await adminAiKeyService.getAllKeys()
       setKeys(Array.isArray(data) ? data : [])
     } catch (err) {
-      notify('Lỗi tải API Keys', err?.message || 'Không thể kết nối máy chủ để tải danh sách API Key.', 'error')
+      notify(
+        'Lỗi tải khóa kết nối',
+        err?.message || 'Không thể kết nối máy chủ để tải danh sách khóa kết nối dịch vụ.',
+        'error'
+      )
     } finally {
       setIsLoading(false)
     }
@@ -93,8 +97,8 @@ export function AiKeyManagementTab({ onShowToast }) {
           const q = debouncedSearch.trim().toLowerCase()
           const matchName = (k.key_name || '').toLowerCase().includes(q)
           const matchProvider = (k.provider || '').toLowerCase().includes(q)
-          const matchMasked = (k.masked_api_key || '').toLowerCase().includes(q)
-          return matchName || matchProvider || matchMasked
+          const matchProviderLabel = formatAiProvider(k.provider).toLowerCase().includes(q)
+          return matchName || matchProvider || matchProviderLabel
         }
         return true
       })
@@ -103,15 +107,13 @@ export function AiKeyManagementTab({ onShowToast }) {
 
   const keysPagination = useClientPagination(filteredKeys, 10)
 
-  // Stats calculation
+  // Stats calculation (đồng bộ theo trạng thái từ Backend)
   const totalKeysCount = keys.length
-  const activeCount = keys.filter((k) => k.is_active && k.status === 'ACTIVE').length
+  const activeCount = keys.filter(
+    (k) => k.is_active && (k.status || '').toUpperCase() === 'ACTIVE'
+  ).length
   const issueCount = keys.filter(
-    (k) =>
-      !k.is_active ||
-      ['QUOTA_EXCEEDED', 'COOLDOWN', 'EXHAUSTED', 'RATE_LIMITED', 'INVALID', 'REVOKED', 'DISABLED'].includes(
-        (k.status || '').toUpperCase()
-      )
+    (k) => !k.is_active || (k.status || '').toUpperCase() !== 'ACTIVE'
   ).length
   const totalRequests = keys.reduce((sum, k) => sum + (Number(k.request_count) || 0), 0)
 
@@ -133,10 +135,16 @@ export function AiKeyManagementTab({ onShowToast }) {
     try {
       if (modalMode === 'create') {
         const result = await adminAiKeyService.createKey(payload)
-        notify('Thêm mới thành công', `Khóa kết nối "${result?.key_name || payload.key_name}" đã được xác thực và lưu vào hệ thống.`)
+        notify(
+          'Thêm mới thành công',
+          `Khóa kết nối "${result?.key_name || payload.key_name}" đã được xác thực và lưu vào hệ thống.`
+        )
       } else if (editingKey) {
         await adminAiKeyService.updateKey(editingKey.id, payload)
-        notify('Cập nhật thành công', `Đã cập nhật cấu hình khóa kết nối "${payload.key_name || editingKey.key_name}".`)
+        notify(
+          'Cập nhật thành công',
+          `Đã cập nhật cấu hình khóa kết nối "${payload.key_name || editingKey.key_name}".`
+        )
       }
       setIsModalOpen(false)
       await fetchKeys()
@@ -176,13 +184,6 @@ export function AiKeyManagementTab({ onShowToast }) {
     } finally {
       setIsDeleting(false)
     }
-  }
-
-  const handleCopyMaskedKey = (keyItem) => {
-    if (!keyItem.masked_api_key) return
-    navigator.clipboard.writeText(keyItem.masked_api_key)
-    setCopiedKeyId(keyItem.id)
-    setTimeout(() => setCopiedKeyId(null), 2000)
   }
 
   const formatDateTime = (dateStr) => {
@@ -273,7 +274,7 @@ export function AiKeyManagementTab({ onShowToast }) {
         <div className="flex items-center gap-3">
           <span className="material-symbols-outlined text-on-surface-variant text-[18px] shrink-0">shield</span>
           <div>
-            <span className="font-bold text-on-surface">Bảo mật khóa kết nối:</span> Tất cả khóa kết nối đều được mã hóa lưu trữ và che giấu trên giao diện (chỉ hiển thị 6 ký tự đầu & 4 ký tự cuối). Hệ thống tự động luân chuyển sang khóa dự phòng kế tiếp theo thứ tự ưu tiên khi một khóa chạm hạn mức trong ngày.
+            <span className="font-bold text-on-surface">Bảo mật khóa kết nối:</span> Mã khóa bảo mật được ẩn hoàn toàn trên giao diện quản trị sau khi thiết lập. Hệ thống tự động luân chuyển sang khóa dự phòng kế tiếp theo thứ tự ưu tiên khi một khóa chạm hạn mức.
           </div>
         </div>
       </div>
@@ -300,14 +301,11 @@ export function AiKeyManagementTab({ onShowToast }) {
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">Tất cả trạng thái</SelectItem>
-                <SelectItem value="ACTIVE">Đang hoạt động</SelectItem>
-                <SelectItem value="QUOTA_EXCEEDED">Vượt hạn mức trong ngày</SelectItem>
-                <SelectItem value="COOLDOWN">Đang tạm nghỉ chờ</SelectItem>
-                <SelectItem value="EXHAUSTED">Đã hết hạn mức</SelectItem>
-                <SelectItem value="RATE_LIMITED">Giới hạn tần suất sử dụng</SelectItem>
-                <SelectItem value="INVALID">Khóa không hợp lệ</SelectItem>
-                <SelectItem value="REVOKED">Đã thu hồi</SelectItem>
-                <SelectItem value="DISABLED">Đã tạm dừng</SelectItem>
+                {AI_KEY_STATUS_OPTIONS.map((opt) => (
+                  <SelectItem key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </SelectItem>
+                ))}
               </SelectContent>
             </Select>
 
@@ -365,14 +363,13 @@ export function AiKeyManagementTab({ onShowToast }) {
         </CardContent>
       </Card>
 
-      {/* Bảng danh sách Khóa kết nối */}
+      {/* Bảng danh sách Khóa kết nối (Đã ẩn Mã khóa bảo mật) */}
       <Card className="border border-outline-variant/40 shadow-xs overflow-hidden">
         <div className="overflow-x-auto">
           <Table>
             <TableHeader className="bg-surface-container-low/70">
               <TableRow className="border-b border-outline-variant/40 text-[11px] uppercase tracking-wider text-on-surface-variant font-bold">
                 <TableHead className="py-3 px-4">Tên gợi nhớ & Đơn vị cung cấp</TableHead>
-                <TableHead className="py-3 px-4">Mã khóa bảo mật</TableHead>
                 <TableHead className="py-3 px-4 text-center">Thứ tự ưu tiên</TableHead>
                 <TableHead className="py-3 px-4 text-center">Lượt sử dụng</TableHead>
                 <TableHead className="py-3 px-4">Lần dùng gần nhất</TableHead>
@@ -384,19 +381,19 @@ export function AiKeyManagementTab({ onShowToast }) {
             <TableBody>
               {isLoading ? (
                 <TableLoadingRow
-                  colSpan={8}
+                  colSpan={7}
                   title="Đang tải danh sách khóa kết nối dịch vụ..."
                 />
               ) : filteredKeys.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={8} className="py-12 text-center text-xs text-on-surface-variant">
+                  <TableCell colSpan={7} className="py-12 text-center text-xs text-on-surface-variant">
                     <div className="flex flex-col items-center justify-center gap-2">
                       <span className="material-symbols-outlined text-4xl text-on-surface-variant/40">
                         key_off
                       </span>
                       <p className="font-medium text-sm text-on-surface">Không tìm thấy khóa kết nối nào phù hợp</p>
                       <p className="text-xs text-on-surface-variant">
-                        Thử điều chỉnh từ khóa tìm kiếm hoặc nhấn "Thêm khóa kết nối mới" để khai báo.
+                        Thử điều chỉnh từ khóa tìm kiếm hoặc nhấn &ldquo;Thêm khóa kết nối mới&rdquo; để khai báo.
                       </p>
                     </div>
                   </TableCell>
@@ -404,7 +401,6 @@ export function AiKeyManagementTab({ onShowToast }) {
               ) : (
                 keysPagination.paginatedItems.map((keyItem) => {
                   const isToggling = togglingId === keyItem.id
-                  const isCopied = copiedKeyId === keyItem.id
 
                   return (
                     <TableRow
@@ -420,25 +416,6 @@ export function AiKeyManagementTab({ onShowToast }) {
                           <span className="text-[11px] text-on-surface-variant">
                             {formatAiProvider(keyItem.provider)} · Tạo: {formatDateTime(keyItem.created_at)}
                           </span>
-                        </div>
-                      </TableCell>
-
-                      {/* Mã khóa bảo mật */}
-                      <TableCell className="py-3 px-4">
-                        <div className="flex items-center gap-1.5">
-                          <span className="text-xs font-mono font-semibold bg-surface-container px-2 py-0.5 rounded text-on-surface">
-                            {keyItem.masked_api_key || '••••••••••••••••'}
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => handleCopyMaskedKey(keyItem)}
-                            className="text-on-surface-variant hover:text-primary transition-colors p-1 rounded hover:bg-surface-container-high cursor-pointer"
-                            title="Sao chép mã khóa đã ẩn"
-                          >
-                            <span className="material-symbols-outlined text-[16px]">
-                              {isCopied ? 'check' : 'content_copy'}
-                            </span>
-                          </button>
                         </div>
                       </TableCell>
 
@@ -573,4 +550,3 @@ export function AiKeyManagementTab({ onShowToast }) {
     </div>
   )
 }
-

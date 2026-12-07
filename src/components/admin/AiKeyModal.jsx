@@ -11,7 +11,11 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Checkbox } from '@/components/ui/checkbox'
-import { formatAiProvider } from '@/utils/configDataTypeUtils'
+import {
+  AI_PROVIDER_OPTIONS,
+  formatAiProvider,
+  getAiKeyStatusInfo,
+} from '@/utils/configDataTypeUtils'
 import {
   Select,
   SelectContent,
@@ -34,34 +38,29 @@ export function AiKeyModal({
     provider: 'GEMINI',
     priority: 1,
     is_active: true,
-    status: 'ACTIVE',
   })
-  const [showRawKey, setShowRawKey] = useState(false)
   const [errors, setErrors] = useState({})
 
   useEffect(() => {
     if (!isOpen) return
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setErrors({})
-    setShowRawKey(false)
 
     if (mode === 'edit' && initialData) {
       setFormData({
         key_name: initialData.key_name || '',
-        api_key: '', // Không cho xem lại raw key vì bảo mật (masked)
+        api_key: '',
         provider: initialData.provider || 'GEMINI',
         priority: Number(initialData.priority ?? 1),
         is_active: Boolean(initialData.is_active ?? true),
-        status: initialData.status || 'ACTIVE',
       })
     } else {
       setFormData({
         key_name: '',
         api_key: '',
-        provider: 'GEMINI',
+        provider: AI_PROVIDER_OPTIONS[0]?.value || 'GEMINI',
         priority: 1,
         is_active: true,
-        status: 'ACTIVE',
       })
     }
   }, [isOpen, mode, initialData])
@@ -69,13 +68,13 @@ export function AiKeyModal({
   const validate = () => {
     const errs = {}
     if (!formData.key_name.trim()) {
-      errs.key_name = 'Vui lòng nhập tên gợi nhớ cho API Key.'
+      errs.key_name = 'Vui lòng nhập tên gợi nhớ cho khóa kết nối.'
     }
     if (mode === 'create') {
       if (!formData.api_key.trim()) {
-        errs.api_key = 'Vui lòng nhập mã API Key.'
+        errs.api_key = 'Vui lòng nhập mã khóa kết nối.'
       } else if (formData.api_key.trim().length < 10) {
-        errs.api_key = 'Độ dài API Key không hợp lệ.'
+        errs.api_key = 'Độ dài mã khóa không hợp lệ.'
       }
     }
     if (formData.priority === '' || Number(formData.priority) < 1) {
@@ -95,13 +94,13 @@ export function AiKeyModal({
         api_key: formData.api_key.trim(),
         provider: formData.provider,
         priority: Number(formData.priority),
+        is_active: formData.is_active,
       })
     } else {
       onSubmit({
         key_name: formData.key_name.trim(),
         priority: Number(formData.priority),
         is_active: formData.is_active,
-        status: formData.status,
       })
     }
   }
@@ -124,6 +123,11 @@ export function AiKeyModal({
     }
   }
 
+  const currentStatusInfo =
+    mode === 'edit' && initialData
+      ? getAiKeyStatusInfo(initialData.status, initialData.is_active)
+      : null
+
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="max-w-lg p-0 overflow-hidden bg-surface-container-lowest border border-outline-variant/40 rounded-2xl shadow-2xl">
@@ -144,29 +148,32 @@ export function AiKeyModal({
               <DialogDescription className="text-xs text-on-surface-variant mt-0.5">
                 {mode === 'create'
                   ? 'Khai báo khóa kết nối của đơn vị cung cấp dịch vụ phục vụ vận hành hệ thống.'
-                  : 'Chỉnh sửa tên hiển thị, thứ tự ưu tiên, trạng thái vận hành và bật/tắt áp dụng.'}
+                  : 'Chỉnh sửa tên hiển thị, thứ tự ưu tiên và bật/tắt áp dụng khóa kết nối.'}
               </DialogDescription>
             </div>
           </div>
         </DialogHeader>
 
         {/* Form Body */}
-        <form onSubmit={handleSubmit} className="p-6 flex flex-col gap-4">
-          {/* Thông tin hiện tại khi Edit */}
+        <form onSubmit={handleSubmit} autoComplete="off" className="p-6 flex flex-col gap-4">
+          {/* Thông tin hiện tại khi Edit (Đã ẩn Mã khóa bảo mật) */}
           {mode === 'edit' && initialData && (
             <div className="p-3.5 rounded-xl bg-surface-container-low/70 border border-outline-variant/30 flex flex-col gap-2 text-xs">
-              <div className="flex items-center justify-between">
-                <span className="text-on-surface-variant font-medium">Mã khóa bảo mật:</span>
-                <span className="font-mono font-bold text-on-surface bg-surface-container-high px-2 py-0.5 rounded">
-                  {initialData.masked_api_key || '••••••••••••••••'}
-                </span>
-              </div>
               <div className="flex items-center justify-between">
                 <span className="text-on-surface-variant font-medium">Đơn vị cung cấp:</span>
                 <span className="font-bold text-on-surface">
                   {formatAiProvider(initialData.provider)}
                 </span>
               </div>
+              {currentStatusInfo && (
+                <div className="flex items-center justify-between">
+                  <span className="text-on-surface-variant font-medium">Trạng thái vận hành:</span>
+                  <span className="inline-flex items-center gap-1.5 font-semibold text-on-surface">
+                    <span className={`w-1.5 h-1.5 rounded-full ${currentStatusInfo.dotClass}`} />
+                    {currentStatusInfo.label}
+                  </span>
+                </div>
+              )}
               <div className="flex items-center justify-between">
                 <span className="text-on-surface-variant font-medium">Số lượt đã xử lý:</span>
                 <span className="font-semibold text-on-surface">
@@ -208,7 +215,7 @@ export function AiKeyModal({
             )}
           </div>
 
-          {/* Khi Create: Nhà cung cấp & Mã Khóa */}
+          {/* Khi Create: Nhà cung cấp, Độ ưu tiên & Khóa kết nối (luôn ẩn ký tự) */}
           {mode === 'create' && (
             <>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -224,10 +231,11 @@ export function AiKeyModal({
                       <SelectValue placeholder="Chọn đơn vị cung cấp" />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="GEMINI">Google Gemini</SelectItem>
-                      <SelectItem value="OPENAI">OpenAI</SelectItem>
-                      <SelectItem value="CLAUDE">Anthropic Claude</SelectItem>
-                      <SelectItem value="DEEPSEEK">DeepSeek</SelectItem>
+                      {AI_PROVIDER_OPTIONS.map((opt) => (
+                        <SelectItem key={opt.value} value={opt.value}>
+                          {opt.label}
+                        </SelectItem>
+                      ))}
                     </SelectContent>
                   </Select>
                 </div>
@@ -251,31 +259,24 @@ export function AiKeyModal({
                 </div>
               </div>
 
-              {/* Khóa bảo mật Input */}
+              {/* Input nhập khóa mới — luôn che ẩn ký tự & tắt tự động điền của extension trình duyệt */}
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor="api_key" className="text-xs font-bold text-on-surface">
-                  Mã khóa bảo mật <span className="text-red-500">*</span>
+                  Khóa kết nối <span className="text-red-500">*</span>
                 </Label>
-                <div className="relative">
-                  <Input
-                    id="api_key"
-                    type={showRawKey ? 'text' : 'password'}
-                    placeholder="Nhập mã khóa bảo mật được cấp..."
-                    value={formData.api_key}
-                    onChange={(e) => setFormData((prev) => ({ ...prev, api_key: e.target.value }))}
-                    className={`h-9 text-xs pr-10 font-mono ${errors.api_key ? 'border-red-500' : ''}`}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowRawKey((prev) => !prev)}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-on-surface-variant hover:text-on-surface cursor-pointer"
-                    title={showRawKey ? 'Ẩn mã khóa' : 'Hiện mã khóa'}
-                  >
-                    <span className="material-symbols-outlined text-[18px]">
-                      {showRawKey ? 'visibility_off' : 'visibility'}
-                    </span>
-                  </button>
-                </div>
+                <Input
+                  id="api_key"
+                  type="password"
+                  autoComplete="new-password"
+                  spellCheck={false}
+                  data-lpignore="true"
+                  data-1p-ignore="true"
+                  data-form-type="other"
+                  placeholder="Nhập khóa kết nối được cấp (ký tự luôn được che ẩn)..."
+                  value={formData.api_key}
+                  onChange={(e) => setFormData((prev) => ({ ...prev, api_key: e.target.value }))}
+                  className={`h-9 text-xs font-mono ${errors.api_key ? 'border-red-500' : ''}`}
+                />
                 {errors.api_key && (
                   <p className="text-[11px] text-red-500 font-medium">{errors.api_key}</p>
                 )}
@@ -284,59 +285,33 @@ export function AiKeyModal({
                     verified_user
                   </span>
                   <span>
-                    Hệ thống sẽ <strong className="text-on-surface">tự động kiểm tra tính hợp lệ của khóa kết nối</strong> trước khi lưu trữ.
+                    Hệ thống sẽ <strong className="text-on-surface">tự động kiểm tra tính hợp lệ của khóa kết nối</strong> trước khi lưu trữ và ẩn hoàn toàn khóa sau khi tạo.
                   </span>
                 </div>
               </div>
             </>
           )}
 
-          {/* Khi Edit: Sửa Thứ tự ưu tiên, Trạng thái */}
+          {/* Khi Edit: Sửa Thứ tự ưu tiên (đồng bộ đúng các trường BE cho phép cập nhật) */}
           {mode === 'edit' && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div className="flex flex-col gap-1.5">
-                <Label htmlFor="edit-priority" className="text-xs font-bold text-on-surface">
-                  Thứ tự ưu tiên sử dụng <span className="text-red-500">*</span>
-                </Label>
-                <Input
-                  id="edit-priority"
-                  type="number"
-                  min="1"
-                  value={formData.priority}
-                  onChange={(e) => setFormData((prev) => ({ ...prev, priority: e.target.value }))}
-                  className={`h-9 text-xs ${errors.priority ? 'border-red-500' : ''}`}
-                />
-                {errors.priority && (
-                  <p className="text-[11px] text-red-500 font-medium">{errors.priority}</p>
-                )}
-                <span className="text-[10px] text-on-surface-variant">
-                  Số nhỏ hơn (ví dụ: 1) sẽ được ưu tiên sử dụng trước.
-                </span>
-              </div>
-
-              <div className="flex flex-col gap-1.5">
-                <Label htmlFor="edit-status" className="text-xs font-bold text-on-surface">
-                  Trạng thái vận hành
-                </Label>
-                <Select
-                  value={formData.status}
-                  onValueChange={(val) => setFormData((prev) => ({ ...prev, status: val }))}
-                >
-                  <SelectTrigger id="edit-status" className="h-9 text-xs">
-                    <SelectValue placeholder="Chọn trạng thái" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="ACTIVE">Đang hoạt động</SelectItem>
-                    <SelectItem value="QUOTA_EXCEEDED">Vượt hạn mức trong ngày</SelectItem>
-                    <SelectItem value="COOLDOWN">Đang tạm nghỉ chờ</SelectItem>
-                    <SelectItem value="EXHAUSTED">Đã hết hạn mức</SelectItem>
-                    <SelectItem value="RATE_LIMITED">Giới hạn tần suất sử dụng</SelectItem>
-                    <SelectItem value="INVALID">Khóa không hợp lệ</SelectItem>
-                    <SelectItem value="REVOKED">Đã thu hồi</SelectItem>
-                    <SelectItem value="DISABLED">Đã tạm dừng</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="edit-priority" className="text-xs font-bold text-on-surface">
+                Thứ tự ưu tiên sử dụng <span className="text-red-500">*</span>
+              </Label>
+              <Input
+                id="edit-priority"
+                type="number"
+                min="1"
+                value={formData.priority}
+                onChange={(e) => setFormData((prev) => ({ ...prev, priority: e.target.value }))}
+                className={`h-9 text-xs ${errors.priority ? 'border-red-500' : ''}`}
+              />
+              {errors.priority && (
+                <p className="text-[11px] text-red-500 font-medium">{errors.priority}</p>
+              )}
+              <span className="text-[10px] text-on-surface-variant">
+                Số nhỏ hơn (ví dụ: 1) sẽ được ưu tiên sử dụng trước trong danh sách điều phối tự động.
+              </span>
             </div>
           )}
 
@@ -383,4 +358,3 @@ export function AiKeyModal({
     </Dialog>
   )
 }
-

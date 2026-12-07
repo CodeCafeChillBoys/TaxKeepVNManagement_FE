@@ -106,7 +106,20 @@ apiClient.interceptors.response.use(
     const data = error.response?.data
     const isLoginRequest = error.config?.url?.includes('/auth/login')
 
-    const serverText = data?.message || data?.title || (typeof data === 'string' ? data : '')
+    const detailText =
+      typeof data?.detail === 'string'
+        ? data.detail
+        : Array.isArray(data?.detail)
+        ? data.detail
+            .map((d) => {
+              const loc = Array.isArray(d?.loc) ? d.loc[d.loc.length - 1] : ''
+              return loc && d?.msg ? `${loc}: ${d.msg}` : d?.msg || ''
+            })
+            .filter(Boolean)
+            .join('; ')
+        : ''
+    const serverText =
+      data?.message || data?.title || detailText || (typeof data === 'string' ? data : '')
     const fromCode = pickApiErrorMessage(data?.errorCode, serverText, '')
     let friendlyMessage = 'Đã có lỗi xảy ra khi kết nối máy chủ.'
 
