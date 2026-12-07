@@ -135,7 +135,7 @@ export function SystemConfigModal({
 
   return (
     <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
-      <div className="bg-surface-container-lowest rounded-2xl shadow-2xl border border-outline-variant/50 max-w-xl w-full p-space-xl flex flex-col gap-space-md animate-in fade-in-0 zoom-in-95 max-h-[92vh] overflow-y-auto">
+      <div role="dialog" aria-modal="true" aria-labelledby="system-config-title" className="bg-surface-container-lowest rounded-2xl shadow-2xl border border-outline-variant/50 max-w-xl w-full p-space-xl flex flex-col gap-space-md animate-in fade-in-0 zoom-in-95 max-h-[92vh] overflow-y-auto">
         {/* Modal Header */}
         <div className="flex items-center justify-between pb-space-xs border-b border-surface-container-high/40">
           <div className="flex items-center gap-2.5">
@@ -145,7 +145,7 @@ export function SystemConfigModal({
               </span>
             </div>
             <div>
-              <h3 className="font-title-md text-title-md font-bold text-on-surface">
+              <h3 id="system-config-title" className="font-title-md text-title-md font-bold text-on-surface">
                 {mode === 'create'
                   ? 'Thêm mới tiêu chuẩn xét duyệt hóa đơn'
                   : 'Điều chỉnh thông số xét duyệt'}

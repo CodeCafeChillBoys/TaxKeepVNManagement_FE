@@ -24,10 +24,10 @@ export function ExpertCertificateModal({
   const [formData, setFormData] = useState({
     code: '',
     name: '',
-    issuingBody: '',
+    defaultIssuingAuthority: '',
     description: '',
     requiresExpiryDate: false,
-    sampleVerificationUrl: '',
+    aiKeywords: null,
     displayOrder: 1,
     isActive: true,
   })
@@ -41,10 +41,10 @@ export function ExpertCertificateModal({
       setFormData({
         code: initialData.code || '',
         name: initialData.name || '',
-        issuingBody: initialData.issuingBody || '',
+        defaultIssuingAuthority: initialData.defaultIssuingAuthority || '',
         description: initialData.description || '',
         requiresExpiryDate: Boolean(initialData.requiresExpiryDate),
-        sampleVerificationUrl: initialData.sampleVerificationUrl || '',
+        aiKeywords: initialData.aiKeywords ?? null,
         displayOrder: Number(initialData.displayOrder ?? 1),
         isActive: Boolean(initialData.isActive ?? true),
       })
@@ -52,10 +52,10 @@ export function ExpertCertificateModal({
       setFormData({
         code: '',
         name: '',
-        issuingBody: '',
+        defaultIssuingAuthority: '',
         description: '',
         requiresExpiryDate: false,
-        sampleVerificationUrl: '',
+        aiKeywords: null,
         displayOrder: 1,
         isActive: true,
       })
@@ -89,10 +89,10 @@ export function ExpertCertificateModal({
     onSubmit({
       code: formData.code.trim().toUpperCase(),
       name: formData.name.trim(),
-      issuingBody: formData.issuingBody.trim() || null,
+      defaultIssuingAuthority: formData.defaultIssuingAuthority.trim() || null,
       description: formData.description.trim() || null,
       requiresExpiryDate: Boolean(formData.requiresExpiryDate),
-      sampleVerificationUrl: formData.sampleVerificationUrl.trim() || null,
+      aiKeywords: formData.aiKeywords,
       displayOrder: Math.max(0, Number(formData.displayOrder) || 0),
       isActive: Boolean(formData.isActive),
     })
@@ -169,22 +169,13 @@ export function ExpertCertificateModal({
           </div>
 
           <div className="flex flex-col gap-1.5">
-            <Label>Cơ quan cấp</Label>
+            <Label htmlFor="certificate-issuing-authority">Cơ quan cấp</Label>
             <Input
+              id="certificate-issuing-authority"
+              maxLength={255}
               placeholder="VD: Tổng cục Thuế - Bộ Tài chính"
-              value={formData.issuingBody}
-              onChange={(e) => setFormData({ ...formData, issuingBody: e.target.value })}
-            />
-          </div>
-
-          <div className="flex flex-col gap-1.5">
-            <Label>Cổng tra cứu văn bằng</Label>
-            <Input
-              placeholder="https://gdt.gov.vn/..."
-              value={formData.sampleVerificationUrl}
-              onChange={(e) =>
-                setFormData({ ...formData, sampleVerificationUrl: e.target.value })
-              }
+              value={formData.defaultIssuingAuthority}
+              onChange={(e) => setFormData({ ...formData, defaultIssuingAuthority: e.target.value })}
             />
           </div>
 

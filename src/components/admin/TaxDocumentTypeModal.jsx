@@ -85,7 +85,7 @@ export function TaxDocumentTypeModal({
 
   return (
     <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
-      <div className="bg-surface-container-lowest rounded-2xl shadow-2xl border border-outline-variant/50 max-w-lg w-full p-space-xl flex flex-col gap-space-md animate-in fade-in-0 zoom-in-95 max-h-[92vh] overflow-y-auto">
+      <div role="dialog" aria-modal="true" aria-labelledby="tax-document-type-title" className="bg-surface-container-lowest rounded-2xl shadow-2xl border border-outline-variant/50 max-w-lg w-full p-space-xl flex flex-col gap-space-md animate-in fade-in-0 zoom-in-95 max-h-[92vh] overflow-y-auto">
         {/* Modal Header */}
         <div className="flex items-center justify-between pb-space-xs border-b border-surface-container-high/40">
           <div className="flex items-center gap-2.5">
@@ -95,7 +95,7 @@ export function TaxDocumentTypeModal({
               </span>
             </div>
             <div>
-              <h3 className="font-title-md text-title-md font-bold text-on-surface">
+              <h3 id="tax-document-type-title" className="font-title-md text-title-md font-bold text-on-surface">
                 {mode === 'create' ? 'Thêm mới loại chứng từ thuế' : 'Cập nhật loại chứng từ thuế'}
               </h3>
               <p className="text-xs text-on-surface-variant">
@@ -227,24 +227,25 @@ export function TaxDocumentTypeModal({
           <div className="p-3.5 rounded-xl bg-surface-container-low border border-outline-variant/40 flex items-center justify-between gap-4">
             <div className="flex flex-col gap-0.5">
               <div className="flex items-center gap-2">
-                <span className="text-xs font-bold text-on-surface">Đủ điều kiện giảm trừ thuế thu nhập cá nhân</span>
+                <span id="tax-eligibility-label" className="text-xs font-bold text-on-surface">Cho phép tính giảm trừ thuế thu nhập cá nhân</span>
                 <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-surface-container text-on-surface-variant border border-outline-variant/40">
                   {formData.isTaxEligible ? 'Đủ điều kiện' : 'Không tính giảm trừ'}
                 </span>
               </div>
               <p className="text-[11px] text-on-surface-variant leading-relaxed">
-                Khi bật, chứng từ thuộc loại này sẽ được ghi nhận vào các khoản giảm trừ hợp lệ khi quyết toán thuế.
+                Cài đặt này điều khiển trạng thái giảm trừ của loại chứng từ. Hãy kiểm tra cả trạng thái và mô tả khi cập nhật.
               </p>
             </div>
 
             <label className="relative inline-flex items-center cursor-pointer shrink-0">
               <input
                 type="checkbox"
+                aria-labelledby="tax-eligibility-label"
                 checked={formData.isTaxEligible}
                 onChange={(e) => setFormData((prev) => ({ ...prev, isTaxEligible: e.target.checked }))}
-                className="sr-only peer"
+                className="peer absolute inset-0 z-10 h-full w-full cursor-pointer opacity-0"
               />
-              <div className="w-11 h-6 bg-surface-container-high peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-600"></div>
+              <div aria-hidden="true" className="pointer-events-none w-11 h-6 bg-surface-container-high rounded-full peer-focus-visible:ring-2 peer-focus-visible:ring-primary peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-600" />
             </label>
           </div>
 

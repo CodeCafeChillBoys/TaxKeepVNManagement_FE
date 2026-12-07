@@ -84,7 +84,7 @@ export function ExpertCertificateConfigTab({ onShowToast }) {
           const q = debouncedSearch.trim().toLowerCase()
           const matchCode = (item.code || '').toLowerCase().includes(q)
           const matchName = (item.name || '').toLowerCase().includes(q)
-          const matchBody = (item.issuingBody || '').toLowerCase().includes(q)
+          const matchBody = (item.defaultIssuingAuthority || '').toLowerCase().includes(q)
           return matchCode || matchName || matchBody
         }
         return true
@@ -269,9 +269,9 @@ export function ExpertCertificateConfigTab({ onShowToast }) {
                   <TableCell>
                     <div className="flex flex-col gap-0.5">
                       <span className="font-semibold text-on-surface">{item.name}</span>
-                      {item.issuingBody && (
+                      {item.defaultIssuingAuthority && (
                         <span className="text-[11px] text-on-surface-variant">
-                          Cơ quan cấp: {item.issuingBody}
+                          Cơ quan cấp: {item.defaultIssuingAuthority}
                         </span>
                       )}
                     </div>
@@ -284,7 +284,7 @@ export function ExpertCertificateConfigTab({ onShowToast }) {
                       type="button"
                       disabled={togglingId === item.id}
                       onClick={() => handleToggleActive(item)}
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-outline-variant/40 bg-surface-container-low text-xs font-medium text-on-surface hover:bg-surface-container cursor-pointer disabled:opacity-50"
+                      className="inline-flex items-center gap-1.5 whitespace-nowrap px-2.5 py-1 rounded-md border border-outline-variant/40 bg-surface-container-low text-xs font-medium text-on-surface hover:bg-surface-container cursor-pointer disabled:opacity-50"
                       title="Nhấn để bật/tắt"
                     >
                       <span
@@ -379,7 +379,7 @@ export function ExpertCertificateConfigTab({ onShowToast }) {
                 <div className="p-2.5 rounded-lg border border-outline-variant/40">
                   <span className="text-[11px] text-on-surface-variant">Cơ quan cấp</span>
                   <p className="font-semibold text-on-surface mt-0.5">
-                    {viewingItem.issuingBody || 'Chưa quy định'}
+                    {viewingItem.defaultIssuingAuthority || 'Chưa quy định'}
                   </p>
                 </div>
                 <div className="p-2.5 rounded-lg border border-outline-variant/40">
@@ -389,20 +389,6 @@ export function ExpertCertificateConfigTab({ onShowToast }) {
                   </p>
                 </div>
               </div>
-
-              {viewingItem.sampleVerificationUrl && (
-                <div className="p-2.5 rounded-lg border border-outline-variant/40">
-                  <span className="text-[11px] text-on-surface-variant">Cổng tra cứu</span>
-                  <a
-                    href={viewingItem.sampleVerificationUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="block font-medium text-primary hover:underline truncate mt-0.5"
-                  >
-                    {viewingItem.sampleVerificationUrl}
-                  </a>
-                </div>
-              )}
 
               <div className="p-2.5 rounded-lg border border-outline-variant/40">
                 <span className="text-[11px] text-on-surface-variant">Ghi chú yêu cầu</span>
