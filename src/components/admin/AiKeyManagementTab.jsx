@@ -281,8 +281,8 @@ export function AiKeyManagementTab({ onShowToast }) {
 
       {/* Thanh công cụ: Tìm kiếm, Bộ lọc & Nút Thêm mới */}
       <Card className="border border-outline-variant/40 shadow-xs">
-        <CardContent className="p-3.5 flex flex-col md:flex-row items-center justify-between gap-3">
-          <div className="flex flex-col sm:flex-row items-center gap-2.5 w-full md:w-auto flex-1">
+        <CardContent className="p-3.5 flex flex-col items-start gap-3">
+          <div className="flex flex-col sm:flex-row sm:flex-wrap items-center gap-2.5 w-full">
             <div className="relative w-full sm:w-72">
               <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-on-surface-variant text-[18px]">
                 search
@@ -336,7 +336,7 @@ export function AiKeyManagementTab({ onShowToast }) {
             )}
           </div>
 
-          <div className="flex items-center gap-2 w-full md:w-auto justify-end">
+          <div className="flex flex-wrap items-center gap-2 w-full justify-end">
             <Button
               variant="outline"
               size="sm"

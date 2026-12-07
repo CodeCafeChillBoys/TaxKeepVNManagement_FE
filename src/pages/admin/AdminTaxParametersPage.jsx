@@ -174,8 +174,13 @@ export function AdminTaxParametersPage() {
     }
     try {
       setSaving(true)
-      const res = await call()
-      showToast('success', res?.message || 'Đã lưu cấu hình.')
+      await call()
+      const messages = {
+        deductions: 'Đã lưu chính sách giảm trừ và bảo hiểm.',
+        brackets: 'Đã lưu biểu thuế lũy tiến.',
+        schedule: 'Đã lưu lịch quyết toán.',
+      }
+      showToast('success', messages[editing])
       cancelEdit()
       setReloadTick((t) => t + 1)
     } catch (err) {
@@ -286,7 +291,7 @@ export function AdminTaxParametersPage() {
             </div>
             {editing === 'deductions' && (
               <p className="mt-3 text-[11px] text-on-surface-variant">
-                Trần y tế và giáo dục chưa sửa được ở đây vì API cập nhật của BE không nhận hai trường này.
+                Trần giảm trừ y tế và giáo dục được hiển thị theo chính sách của năm đã chọn.
               </p>
             )}
           </Section>

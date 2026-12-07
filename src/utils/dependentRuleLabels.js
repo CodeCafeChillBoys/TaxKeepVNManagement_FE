@@ -27,6 +27,7 @@ export const ALTERNATIVE_GROUP_VI_LABELS = {
   MARRIAGE_PROOF: 'Chứng minh quan hệ hôn nhân',
   ADOPTION_PROOF: 'Chứng minh quan hệ nuôi con nuôi',
   CONDITION_PROOF: 'Chứng minh điều kiện giảm trừ',
+  MILITARY_PROOF: 'Chứng minh nghĩa vụ quân sự',
 }
 
 export const DOC_TYPE_VI_LABELS = {
@@ -201,7 +202,7 @@ export function formatAlternativeGroupLabel(rawGroup) {
   if (ALTERNATIVE_GROUP_VI_LABELS[key]) {
     return ALTERNATIVE_GROUP_VI_LABELS[key]
   }
-  return translateSnakeCaseFallback(key, 'Chứng minh')
+  return String(rawGroup).trim()
 }
 
 /**
@@ -216,7 +217,7 @@ export function formatVietnameseDocType(docType, customName = '') {
   if (DOC_TYPE_VI_LABELS[key]) {
     return DOC_TYPE_VI_LABELS[key]
   }
-  return translateSnakeCaseFallback(key, 'Giấy tờ')
+  return String(docType).trim()
 }
 
 /**
@@ -232,7 +233,7 @@ export function formatVietnameseDependentGroup(code, groups = []) {
   if (DEPENDENT_GROUP_VI_FALLBACKS[key]) {
     return `${DEPENDENT_GROUP_VI_FALLBACKS[key]}${found && isPendingGroup(found) ? PENDING_SUFFIX : ''}`
   }
-  return translateSnakeCaseFallback(key)
+  return String(code).trim()
 }
 
 /**

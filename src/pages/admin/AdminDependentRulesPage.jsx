@@ -4,6 +4,7 @@ import { useDebounce } from '@/hooks/useDebounce'
 import { useDependentGroups } from '@/hooks/useDependentGroups'
 import { TableLoadingRow } from '@/components/ui/loading'
 import { TablePagination, useClientPagination } from '@/components/ui/table-pagination'
+import { ConfirmDialog } from '@/components/ui/notification-dialog'
 import { DependentRuleModal, ALTERNATIVE_GROUP_NOTE } from '@/components/admin/dependent-catalog/DependentRuleModal'
 import { buildGroupOptions } from '@/utils/dependentCatalogUtils'
 import {
@@ -35,6 +36,7 @@ export function AdminDependentRulesPage() {
   const { groups, error: groupsError, reload: reloadGroups } = useDependentGroups()
 
   const [ruleModal, setRuleModal] = useState(null) // { mode, item }
+  const [deletingRule, setDeletingRule] = useState(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [toast, setToast] = useState(null)
   const toastTimer = useRef(null)
@@ -46,13 +48,13 @@ export function AdminDependentRulesPage() {
   }
   useEffect(() => () => clearTimeout(toastTimer.current), [])
 
-  const handleSubmitRule = async (form) => {
+  const saveRuleChange = async (change, message, onSaved) => {
+    if (isSubmitting) return
     setIsSubmitting(true)
     try {
-      if (ruleModal.mode === 'create') await dependentRuleService.create(form)
-      else await dependentRuleService.update(ruleModal.item.ruleId, form)
-      showToast('success', ruleModal.mode === 'create' ? 'Đã thêm quy tắc giấy tờ.' : 'Đã cập nhật quy tắc giấy tờ.')
-      setRuleModal(null)
+      await change()
+      onSaved?.()
+      showToast('success', message)
       setReloadTick((t) => t + 1)
     } catch (err) {
       showToast('error', err?.message || 'Không lưu được quy tắc giấy tờ.')
@@ -60,6 +62,35 @@ export function AdminDependentRulesPage() {
       setIsSubmitting(false)
     }
   }
+
+  const handleSubmitRule = (form) => saveRuleChange(
+    () => ruleModal.mode === 'create'
+      ? dependentRuleService.create(form)
+      : dependentRuleService.update(ruleModal.item.ruleId, form),
+    ruleModal.mode === 'create' ? 'Đã thêm quy tắc giấy tờ.' : 'Đã cập nhật quy tắc giấy tờ.',
+    () => setRuleModal(null)
+  )
+
+  const toggleRule = (rule) => saveRuleChange(
+    async () => {
+      const updated = await dependentRuleService.update(rule.ruleId, {
+        isActive: !rule.isActive,
+        isMandatory: rule.isMandatory,
+        description: rule.description,
+      })
+      setRules((items) => items.map((item) => item.ruleId === rule.ruleId ? updated : item))
+    },
+    rule.isActive ? 'Đã tạm dừng quy tắc giấy tờ.' : 'Đã bật quy tắc giấy tờ.'
+  )
+
+  const deleteRule = () => saveRuleChange(
+    async () => {
+      await dependentRuleService.delete(deletingRule.ruleId)
+      setRules((items) => items.filter((item) => item.ruleId !== deletingRule.ruleId))
+    },
+    'Đã xóa quy tắc giấy tờ.',
+    () => setDeletingRule(null)
+  )
 
   useEffect(() => {
     let mounted = true
@@ -137,7 +168,8 @@ export function AdminDependentRulesPage() {
     <div className="p-4 sm:p-6 lg:p-space-xl flex flex-col gap-space-lg">
       {toast && (
         <div
-          className={`fixed top-6 right-6 z-[60] max-w-md px-4 py-3 rounded-xl shadow-lg border text-sm font-medium flex items-center gap-2 ${
+          role={toast.type === 'error' ? 'alert' : 'status'}
+          className={`fixed top-6 right-6 z-[110] max-w-md px-4 py-3 rounded-xl shadow-lg border text-sm font-medium flex items-center gap-2 ${
             toast.type === 'error' ? 'bg-red-50 border-red-200 text-red-800' : 'bg-emerald-50 border-emerald-200 text-emerald-800'
           }`}
         >
@@ -296,8 +328,13 @@ export function AdminDependentRulesPage() {
                       </span>
                     </td>
                     <td className="py-3.5 px-4 text-center">
-                      <span
-                        className={`inline-flex items-center justify-center gap-1.5 text-xs font-medium whitespace-nowrap ${
+                      <button
+                        type="button"
+                        aria-label={`Áp dụng quy tắc ${rule.docType}`}
+                        aria-pressed={rule.isActive}
+                        disabled={isSubmitting || isLoading}
+                        onClick={() => toggleRule(rule)}
+                        className={`inline-flex items-center justify-center gap-1.5 text-xs font-medium whitespace-nowrap rounded-md border border-outline-variant/40 px-2 py-1 hover:bg-surface-container cursor-pointer disabled:opacity-50 ${
                           rule.isActive
                             ? 'text-emerald-700'
                             : 'text-on-surface-variant'
@@ -309,9 +346,9 @@ export function AdminDependentRulesPage() {
                           }`}
                         />
                         {rule.isActive ? 'Hiệu lực' : 'Chưa áp dụng'}
-                      </span>
+                      </button>
                     </td>
-                    <td className="py-3.5 px-4 text-center">
+                    <td className="py-3.5 px-4 text-center whitespace-nowrap">
                       <button
                         type="button"
                         title="Sửa quy tắc"
@@ -319,6 +356,16 @@ export function AdminDependentRulesPage() {
                         className="p-1.5 rounded-lg text-on-surface-variant hover:text-primary hover:bg-surface-container cursor-pointer transition-colors"
                       >
                         <span className="material-symbols-outlined text-[18px]">edit</span>
+                      </button>
+                      <button
+                        type="button"
+                        title="Xóa quy tắc"
+                        aria-label={`Xóa quy tắc ${rule.docType}`}
+                        disabled={isSubmitting || isLoading}
+                        onClick={() => setDeletingRule(rule)}
+                        className="p-1.5 rounded-lg text-on-surface-variant hover:text-error hover:bg-error-container/30 cursor-pointer transition-colors disabled:opacity-50"
+                      >
+                        <span className="material-symbols-outlined text-[18px]">delete</span>
                       </button>
                     </td>
                   </tr>
@@ -356,6 +403,17 @@ export function AdminDependentRulesPage() {
           />
         )}
       </div>
+
+      <ConfirmDialog
+        open={Boolean(deletingRule)}
+        onOpenChange={(open) => { if (!open && !isSubmitting) setDeletingRule(null) }}
+        type="destructive"
+        title="Xóa quy tắc giấy tờ"
+        description={deletingRule && `Xóa vĩnh viễn quy tắc ${deletingRule.docType}?`}
+        confirmText="Xóa quy tắc"
+        loading={isSubmitting}
+        onConfirm={deleteRule}
+      />
 
       {ruleModal && (
         <DependentRuleModal

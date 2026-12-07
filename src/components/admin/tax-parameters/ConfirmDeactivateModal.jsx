@@ -38,13 +38,13 @@ export function ConfirmDeactivateModal({
 
   return (
     <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
-      <div className="bg-surface-container-lowest rounded-2xl shadow-xl border border-outline-variant/50 max-w-md w-full p-space-xl flex flex-col gap-space-md animate-in fade-in-0 zoom-in-95">
+      <div role="dialog" aria-modal="true" aria-labelledby="confirm-deactivate-title" className="bg-surface-container-lowest rounded-2xl shadow-xl border border-outline-variant/50 max-w-md w-full p-space-xl flex flex-col gap-space-md animate-in fade-in-0 zoom-in-95">
         <div className="flex items-start gap-3">
           <div className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 ${copy.tone}`}>
             <span className="material-symbols-outlined text-[24px]">warning</span>
           </div>
           <div className="flex flex-col">
-            <h4 className="text-title-sm font-bold text-on-surface">{copy.title}</h4>
+            <h4 id="confirm-deactivate-title" className="text-title-sm font-bold text-on-surface">{copy.title}</h4>
             <p className="text-xs text-on-surface-variant mt-1 leading-relaxed">
               <strong className="text-on-surface">{name}</strong>: {copy.body}
             </p>

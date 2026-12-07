@@ -32,13 +32,18 @@ const makeRequest = async (method, path, data = null, params = null) => {
     return res?.data || res
   } catch (err) {
     // Nếu ApiGateway chưa cấu hình prefix /ai hoặc đã map trực tiếp /api/url-rules
-    if (err.status === 404 || !err.response) {
+    const status = err.status ?? err.response?.status
+    const detail = (err.data ?? err.response?.data)?.detail
+    if (status === 404 && (!detail || detail === 'Not Found')) {
       const fallbackRes = await apiClient({
         method,
         url: directPath,
         data,
         params,
       })
+      if (typeof fallbackRes === 'string' && fallbackRes.trim().startsWith('<')) {
+        throw err
+      }
       return fallbackRes?.data || fallbackRes
     }
     throw err
@@ -58,6 +63,11 @@ const normalizeRule = (rule) => {
   }
 }
 
+const getRuleById = async (id) => {
+  const res = await makeRequest('GET', `/api/url-rules/${id}`)
+  return normalizeRule(res?.data || res?.value || res)
+}
+
 export const urlRuleService = {
   /**
    * GET /api/url-rules
@@ -68,7 +78,21 @@ export const urlRuleService = {
   getRules: async (activeOnly = false) => {
     const res = await makeRequest('GET', '/api/url-rules', null, { active_only: activeOnly })
     const list = Array.isArray(res) ? res : (res?.data || res?.value || res?.items || [])
-    return Array.isArray(list) ? list.map(normalizeRule) : []
+    if (!Array.isArray(list)) return []
+
+    // The list includes soft-deleted rows, while the detail endpoint excludes them.
+    const rules = await Promise.all(list.map(async (item) => {
+      const rule = normalizeRule(item)
+      if (!rule || rule.isDeleted || rule.is_deleted) return null
+      if (rule.isActive) return rule
+      try {
+        return await getRuleById(rule.id)
+      } catch (err) {
+        if ((err.status ?? err.response?.status) === 404) return null
+        throw err
+      }
+    }))
+    return rules.filter(Boolean)
   },
 
   /**
@@ -77,11 +101,7 @@ export const urlRuleService = {
    * @param {string} id - Mã định danh quy tắc (UUID)
    * @returns {Promise<Object>}
    */
-  getRuleById: async (id) => {
-    const res = await makeRequest('GET', `/api/url-rules/${id}`)
-    const item = res?.data || res?.value || res
-    return normalizeRule(item)
-  },
+  getRuleById,
 
   /**
    * POST /api/url-rules

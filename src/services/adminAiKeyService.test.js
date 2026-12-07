@@ -137,4 +137,18 @@ describe('adminAiKeyService', () => {
     ).rejects.toThrow('API Key không hợp lệ hoặc đã bị khóa bởi Google.')
     expect(apiClient).toHaveBeenCalledTimes(1)
   })
+
+  it('reports a wrapped provider validation error without retrying the create request', async () => {
+    apiClient.mockRejectedValueOnce({
+      status: 503,
+      data: { detail: 'AI Service error (BadRequest): {"detail":"400 INVALID_ARGUMENT: API_KEY_INVALID"}' },
+    })
+
+    await expect(adminAiKeyService.createKey({ key_name: 'Test', api_key: 'invalid-test-key' })).rejects.toMatchObject({
+      status: 503,
+      errorCode: 'API_KEY_INVALID',
+      message: 'Khóa kết nối không hợp lệ. Vui lòng kiểm tra khóa và thử lại.',
+    })
+    expect(apiClient).toHaveBeenCalledTimes(1)
+  })
 })
