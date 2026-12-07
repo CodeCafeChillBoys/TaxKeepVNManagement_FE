@@ -46,7 +46,7 @@ function BracketsTable({ raw }) {
 }
 
 export function TaxParamDetailDrawer({ item, note, isToggling, onClose, onEdit, onToggle }) {
-  const meta = getConfigMeta(item.configKey, item.appliesFromYear)
+  const meta = getConfigMeta(item.configKey, item.appliesFromYear, item.description)
   const [copied, setCopied] = useState(false)
 
   const copyKey = async () => {

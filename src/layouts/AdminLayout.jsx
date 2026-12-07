@@ -292,15 +292,6 @@ export function AdminLayout({
               <span className="material-symbols-outlined text-[18px]">home</span>
               <span className="hidden sm:inline">Trang chủ</span>
             </button>
-            <span className="hidden md:inline material-symbols-outlined text-[14px] text-outline shrink-0">
-              chevron_right
-            </span>
-            <button
-              onClick={() => handleNavigate('quy-tac-thue')}
-              className="hidden md:inline hover:text-primary transition-colors cursor-pointer shrink-0"
-            >
-              Quản lý quy tắc thuế
-            </button>
             <span className="material-symbols-outlined text-[14px] text-outline shrink-0">
               chevron_right
             </span>

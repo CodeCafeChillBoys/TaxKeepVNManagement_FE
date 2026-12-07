@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import { expertSearchConfigService } from '@/services/expertSearchConfigService'
 import { expertService } from '@/services/expertService'
 import {
@@ -23,8 +23,8 @@ import {
 import { ConfirmDialog, NotificationDialog } from '@/components/ui/notification-dialog'
 import { SectionLoading } from '@/components/ui/loading'
 
-// Khớp 100% enum ExpertSortBy và nhãn trong ExpertController.GetSortOptions (BE)
-const SORT_OPTIONS = [
+// Danh mục mã enum ExpertSortBy trên Backend (nhãn hiển thị được đồng bộ từ API /api/v1/experts/sort-options khi tải)
+const BASE_SORT_ENUMS = [
   { value: 'Recommended', code: 0, label: 'Đề xuất ưu tiên' },
   { value: 'RatingDesc', code: 1, label: 'Đánh giá sao cao nhất' },
   { value: 'CompletedSessionsDesc', code: 5, label: 'Nhiều ca tư vấn hoàn thành nhất' },
@@ -33,7 +33,7 @@ const SORT_OPTIONS = [
   { value: 'ExperienceDesc', code: 4, label: 'Nhiều năm kinh nghiệm nhất' },
 ]
 
-const SORT_BY_CODE_MAP = SORT_OPTIONS.reduce((acc, opt) => {
+const SORT_BY_CODE_MAP = BASE_SORT_ENUMS.reduce((acc, opt) => {
   acc[opt.code] = opt.value
   return acc
 }, {})
@@ -48,51 +48,44 @@ const SORT_BY_LOWER_MAP = {
   sessionsdesc: 'CompletedSessionsDesc',
 }
 
-// Khớp 100% SearchableFieldsConfig trên BE
-const SEARCHABLE_FIELD_OPTIONS = [
+// Ánh xạ các thuộc tính boolean của SearchableFieldsConfig từ DTO Backend
+const SEARCHABLE_FIELD_META = [
   { key: 'searchInFullName', label: 'Họ và tên chuyên gia', desc: 'Tìm theo tên hiển thị' },
-  { key: 'searchInJobTitle', label: 'Chức danh nghề nghiệp', desc: 'Ví dụ: Kế toán trưởng, Đại lý thuế' },
-  { key: 'searchInCompanyName', label: 'Đơn vị công tác', desc: 'Tên công ty hoặc tổ chức hành nghề' },
+  { key: 'searchInJobTitle', label: 'Chức danh nghề nghiệp', desc: 'Tìm theo chức danh hành nghề' },
+  { key: 'searchInCompanyName', label: 'Đơn vị công tác', desc: 'Tìm theo tên công ty hoặc tổ chức' },
   { key: 'searchInSpecializations', label: 'Lĩnh vực tư vấn', desc: 'Tìm theo tên chuyên ngành thuế' },
   { key: 'searchInBio', label: 'Giới thiệu & Kinh nghiệm', desc: 'Tìm từ khóa trong tóm tắt chuyên môn' },
   { key: 'searchInCertificates', label: 'Tên chứng chỉ hành nghề', desc: 'Tìm theo văn bằng, chứng chỉ đã xác thực' },
 ]
 
-// Khớp 100% RankingWeightsConfig (5 trọng số, thang 0..1 trên BE <-> 0..100% trên UI)
-const WEIGHT_FIELDS = [
+// Ánh xạ các thuộc tính tỷ trọng của RankingWeightsConfig từ DTO Backend (thang 0..1 trên BE <-> 0..100% trên UI)
+const WEIGHT_FIELD_META = [
   {
     key: 'ratingWeight',
     label: 'Điểm đánh giá trung bình',
-    desc: 'Mức độ hài lòng từ khách hàng (thang 5 sao)',
-    defaultPercent: 35,
+    desc: 'Mức độ hài lòng từ khách hàng',
   },
   {
     key: 'completedConsultationsWeight',
     label: 'Số ca tư vấn hoàn thành',
     desc: 'Kinh nghiệm giải quyết hồ sơ thực tế trên hệ thống',
-    defaultPercent: 25,
   },
   {
     key: 'reviewsCountWeight',
     label: 'Số lượt nhận xét',
     desc: 'Độ phủ phản hồi từ người nộp thuế',
-    defaultPercent: 15,
   },
   {
     key: 'slotAvailabilityWeight',
     label: 'Lịch rảnh sắp tới',
-    desc: 'Ưu tiên chuyên gia có khung giờ trống trong 3 ngày tới',
-    defaultPercent: 15,
+    desc: 'Ưu tiên chuyên gia có khung giờ trống sắp tới',
   },
   {
     key: 'verifiedCertificateWeight',
     label: 'Chứng chỉ đã xác thực',
     desc: 'Ưu tiên hồ sơ có văn bằng hành nghề đã thẩm định',
-    defaultPercent: 10,
   },
 ]
-
-const ALL_SORT_VALUES = SORT_OPTIONS.map((opt) => opt.value)
 
 function normalizeSortBy(raw) {
   if (typeof raw === 'number' && raw in SORT_BY_CODE_MAP) {
@@ -110,51 +103,30 @@ function normalizeSortBy(raw) {
   return null
 }
 
-function toPercent(rawWeight, fallbackPercent) {
+function toPercent(rawWeight) {
   const num = Number(rawWeight)
-  if (!Number.isFinite(num) || num < 0) return fallbackPercent
-  // BE lưu tỷ trọng thang 0..1 (VD: 0.35 -> 35%). Nếu đã là > 1 thì giữ nguyên trong [0, 100].
+  if (!Number.isFinite(num) || num < 0) return 0
   const pct = num <= 1 ? Math.round(num * 100) : Math.round(num)
   return Math.min(100, Math.max(0, pct))
 }
 
-function createDefaultForm() {
-  return {
-    ratingWeight: 35,
-    completedConsultationsWeight: 25,
-    reviewsCountWeight: 15,
-    slotAvailabilityWeight: 15,
-    verifiedCertificateWeight: 10,
-    defaultSortBy: 'Recommended',
-    requireVerifiedCertificate: false,
-    allowedSortOptions: [...ALL_SORT_VALUES],
-    searchableFields: {
-      searchInFullName: true,
-      searchInJobTitle: true,
-      searchInCompanyName: true,
-      searchInBio: true,
-      searchInSpecializations: true,
-      searchInCertificates: true,
-    },
-    featuredSpecializationIds: [],
-  }
-}
-
 function mapDtoToForm(configData) {
-  const defaults = createDefaultForm()
-  if (!configData || typeof configData !== 'object') return defaults
+  if (!configData || typeof configData !== 'object') return null
 
   const weights = configData.rankingWeights || {}
   const fields = configData.searchableFields || {}
 
-  const defaultSortBy = normalizeSortBy(configData.defaultSortBy) || defaults.defaultSortBy
+  const defaultSortBy = normalizeSortBy(configData.defaultSortBy) || BASE_SORT_ENUMS[0].value
+  const rawLimit = Number(configData.topFeaturedExpertsLimit)
+  const topFeaturedExpertsLimit =
+    Number.isInteger(rawLimit) && rawLimit > 0 ? rawLimit : 1
 
   const normalizedAllowed = Array.isArray(configData.allowedSortOptions)
     ? Array.from(new Set(configData.allowedSortOptions.map(normalizeSortBy).filter(Boolean)))
-    : [...ALL_SORT_VALUES]
+    : []
 
   const allowedSortOptions =
-    normalizedAllowed.length > 0 ? normalizedAllowed : [...ALL_SORT_VALUES]
+    normalizedAllowed.length > 0 ? [...normalizedAllowed] : [defaultSortBy]
   if (!allowedSortOptions.includes(defaultSortBy)) {
     allowedSortOptions.unshift(defaultSortBy)
   }
@@ -170,30 +142,22 @@ function mapDtoToForm(configData) {
     : []
 
   return {
-    ratingWeight: toPercent(weights.ratingWeight, defaults.ratingWeight),
-    completedConsultationsWeight: toPercent(
-      weights.completedConsultationsWeight,
-      defaults.completedConsultationsWeight
-    ),
-    reviewsCountWeight: toPercent(weights.reviewsCountWeight, defaults.reviewsCountWeight),
-    slotAvailabilityWeight: toPercent(
-      weights.slotAvailabilityWeight,
-      defaults.slotAvailabilityWeight
-    ),
-    verifiedCertificateWeight: toPercent(
-      weights.verifiedCertificateWeight,
-      defaults.verifiedCertificateWeight
-    ),
+    ratingWeight: toPercent(weights.ratingWeight),
+    completedConsultationsWeight: toPercent(weights.completedConsultationsWeight),
+    reviewsCountWeight: toPercent(weights.reviewsCountWeight),
+    slotAvailabilityWeight: toPercent(weights.slotAvailabilityWeight),
+    verifiedCertificateWeight: toPercent(weights.verifiedCertificateWeight),
     defaultSortBy,
+    topFeaturedExpertsLimit,
     requireVerifiedCertificate: Boolean(configData.requireVerifiedCertificate),
     allowedSortOptions,
     searchableFields: {
-      searchInFullName: Boolean(fields.searchInFullName ?? true),
-      searchInJobTitle: Boolean(fields.searchInJobTitle ?? true),
-      searchInCompanyName: Boolean(fields.searchInCompanyName ?? true),
-      searchInBio: Boolean(fields.searchInBio ?? true),
-      searchInSpecializations: Boolean(fields.searchInSpecializations ?? true),
-      searchInCertificates: Boolean(fields.searchInCertificates ?? true),
+      searchInFullName: Boolean(fields.searchInFullName),
+      searchInJobTitle: Boolean(fields.searchInJobTitle),
+      searchInCompanyName: Boolean(fields.searchInCompanyName),
+      searchInBio: Boolean(fields.searchInBio),
+      searchInSpecializations: Boolean(fields.searchInSpecializations),
+      searchInCertificates: Boolean(fields.searchInCertificates),
     },
     featuredSpecializationIds,
   }
@@ -203,13 +167,14 @@ function mapFormToDto(form) {
   const allowedSortOptions = Array.from(
     new Set([...(form.allowedSortOptions || []), form.defaultSortBy].filter(Boolean))
   )
+  const parsedLimit = Math.round(Number(form.topFeaturedExpertsLimit))
 
   return {
     defaultSortBy: form.defaultSortBy,
+    topFeaturedExpertsLimit: Number.isFinite(parsedLimit) && parsedLimit >= 1 ? parsedLimit : 1,
     requireVerifiedCertificate: Boolean(form.requireVerifiedCertificate),
     featuredSpecializationIds: (form.featuredSpecializationIds || []).map((id) => Number(id)),
-    allowedSortOptions:
-      allowedSortOptions.length > 0 ? allowedSortOptions : [...ALL_SORT_VALUES],
+    allowedSortOptions,
     searchableFields: {
       searchInFullName: Boolean(form.searchableFields.searchInFullName),
       searchInJobTitle: Boolean(form.searchableFields.searchInJobTitle),
@@ -234,12 +199,21 @@ function mapFormToDto(form) {
 
 export function ExpertSearchConfigTab({ onShowToast }) {
   const [isLoading, setIsLoading] = useState(true)
+  const [loadError, setLoadError] = useState('')
   const [isSaving, setIsSaving] = useState(false)
   const [isResetting, setIsResetting] = useState(false)
   const [confirmResetOpen, setConfirmResetOpen] = useState(false)
+
+  const [form, setForm] = useState(null)
   const [specializations, setSpecializations] = useState([])
+  const [publicSortData, setPublicSortData] = useState(null)
+  const [featuredExperts, setFeaturedExperts] = useState([])
+  const [isLoadingPreview, setIsLoadingPreview] = useState(false)
+  const [previewKeyword, setPreviewKeyword] = useState('')
+  const [previewSearchRes, setPreviewSearchRes] = useState(null)
+  const [isSearchingPreview, setIsSearchingPreview] = useState(false)
+
   const [notice, setNotice] = useState({ open: false, type: 'info', title: '', description: '' })
-  const [form, setForm] = useState(createDefaultForm)
 
   const notify = (title, message, type = 'success') => {
     if (onShowToast) {
@@ -249,57 +223,118 @@ export function ExpertSearchConfigTab({ onShowToast }) {
     }
   }
 
-  const totalWeight = WEIGHT_FIELDS.reduce((sum, w) => sum + Number(form[w.key] || 0), 0)
-  const isWeightValid = Math.abs(totalWeight - 100) <= 0.01
+  // Đồng bộ nhãn sắp xếp từ API /api/v1/experts/sort-options kết hợp danh mục enum BE
+  const sortOptionsCatalog = useMemo(() => {
+    const apiLabelMap = {}
+    if (Array.isArray(publicSortData?.options)) {
+      publicSortData.options.forEach((opt) => {
+        const key = normalizeSortBy(opt?.value) ?? normalizeSortBy(opt?.code)
+        if (key && opt?.label) {
+          apiLabelMap[key] = opt.label
+        }
+      })
+    }
+    return BASE_SORT_ENUMS.map((item) => ({
+      ...item,
+      label: apiLabelMap[item.value] || item.label,
+    }))
+  }, [publicSortData])
 
-  const enabledSearchFieldCount = SEARCHABLE_FIELD_OPTIONS.filter(
-    (f) => form.searchableFields[f.key]
-  ).length
+  const refreshLivePreview = async () => {
+    setIsLoadingPreview(true)
+    try {
+      const [sortRes, featuredRes] = await Promise.allSettled([
+        expertSearchConfigService.getPublicSortOptions(),
+        expertSearchConfigService.getFeaturedExperts(),
+      ])
+      if (sortRes.status === 'fulfilled' && sortRes.value) {
+        setPublicSortData(sortRes.value)
+      }
+      if (featuredRes.status === 'fulfilled' && Array.isArray(featuredRes.value)) {
+        setFeaturedExperts(featuredRes.value)
+      }
+    } finally {
+      setIsLoadingPreview(false)
+    }
+  }
+
+  const loadAllFromBackend = async (showSpinner = true) => {
+    if (showSpinner) {
+      setIsLoading(true)
+      setLoadError('')
+    }
+    try {
+      const [configData, specsData, sortData, featuredData] = await Promise.all([
+        expertSearchConfigService.getConfig(),
+        expertService.getSpecializations(true).catch(() => []),
+        expertSearchConfigService.getPublicSortOptions().catch(() => null),
+        expertSearchConfigService.getFeaturedExperts().catch(() => []),
+      ])
+      const mapped = mapDtoToForm(configData)
+      if (!mapped) {
+        throw new Error('Dữ liệu cấu hình từ máy chủ không hợp lệ.')
+      }
+      setLoadError('')
+      setForm(mapped)
+      setSpecializations(Array.isArray(specsData) ? specsData : [])
+      if (sortData) setPublicSortData(sortData)
+      setFeaturedExperts(Array.isArray(featuredData) ? featuredData : [])
+    } catch (err) {
+      const msg = err?.message || 'Không thể tải cấu hình đề xuất chuyên gia từ máy chủ.'
+      setLoadError(msg)
+      notify('Lỗi tải dữ liệu', msg, 'error')
+    } finally {
+      setIsLoading(false)
+    }
+  }
 
   useEffect(() => {
     let active = true
-    const loadInitialData = async () => {
+    const init = async () => {
       try {
-        const [configData, specsData] = await Promise.all([
+        const [configData, specsData, sortData, featuredData] = await Promise.all([
           expertSearchConfigService.getConfig(),
           expertService.getSpecializations(true).catch(() => []),
+          expertSearchConfigService.getPublicSortOptions().catch(() => null),
+          expertSearchConfigService.getFeaturedExperts().catch(() => []),
         ])
         if (!active) return
-        setForm(mapDtoToForm(configData))
+        const mapped = mapDtoToForm(configData)
+        if (!mapped) {
+          throw new Error('Dữ liệu cấu hình từ máy chủ không hợp lệ.')
+        }
+        setForm(mapped)
         setSpecializations(Array.isArray(specsData) ? specsData : [])
+        if (sortData) setPublicSortData(sortData)
+        setFeaturedExperts(Array.isArray(featuredData) ? featuredData : [])
       } catch (err) {
         if (!active) return
-        const msg = err?.message || 'Không thể tải cấu hình đề xuất chuyên gia.'
-        if (onShowToast) {
-          onShowToast('Lỗi tải dữ liệu', msg, 'error')
-        } else {
-          setNotice({ open: true, type: 'error', title: 'Lỗi tải dữ liệu', description: msg })
-        }
+        const msg = err?.message || 'Không thể tải cấu hình đề xuất chuyên gia từ máy chủ.'
+        setLoadError(msg)
+        notify('Lỗi tải dữ liệu', msg, 'error')
       } finally {
         if (active) setIsLoading(false)
       }
     }
-    loadInitialData()
+    init()
     return () => {
       active = false
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  const handleAutoBalanceWeights = () => {
-    if (totalWeight <= 0) {
-      setForm((prev) => ({
-        ...prev,
-        ratingWeight: 35,
-        completedConsultationsWeight: 25,
-        reviewsCountWeight: 15,
-        slotAvailabilityWeight: 15,
-        verifiedCertificateWeight: 10,
-      }))
-      return
-    }
+  const totalWeight = form
+    ? WEIGHT_FIELD_META.reduce((sum, w) => sum + Number(form[w.key] || 0), 0)
+    : 0
+  const isWeightValid = Math.abs(totalWeight - 100) <= 0.01
 
-    const keys = WEIGHT_FIELDS.map((w) => w.key)
+  const enabledSearchFieldCount = form
+    ? SEARCHABLE_FIELD_META.filter((f) => form.searchableFields[f.key]).length
+    : 0
+
+  const handleAutoBalanceWeights = () => {
+    if (!form || totalWeight <= 0) return
+    const keys = WEIGHT_FIELD_META.map((w) => w.key)
     const factor = 100 / totalWeight
     let runningSum = 0
     const updated = {}
@@ -355,7 +390,7 @@ export function ExpertSearchConfigTab({ onShowToast }) {
   const toggleSearchField = (fieldKey) => {
     setForm((prev) => {
       const currentlyChecked = Boolean(prev.searchableFields[fieldKey])
-      const activeCount = SEARCHABLE_FIELD_OPTIONS.filter(
+      const activeCount = SEARCHABLE_FIELD_META.filter(
         (f) => prev.searchableFields[f.key]
       ).length
       if (currentlyChecked && activeCount <= 1) {
@@ -384,6 +419,7 @@ export function ExpertSearchConfigTab({ onShowToast }) {
   }
 
   const handleSave = async () => {
+    if (!form) return
     if (!isWeightValid) {
       notify(
         'Trọng số chưa hợp lệ',
@@ -396,6 +432,10 @@ export function ExpertSearchConfigTab({ onShowToast }) {
       notify('Phạm vi tìm kiếm chưa hợp lệ', 'Cần bật ít nhất một trường dữ liệu tìm kiếm.', 'error')
       return
     }
+    if (Number(form.topFeaturedExpertsLimit) < 1) {
+      notify('Số lượng đề xuất chưa hợp lệ', 'Số lượng chuyên gia đề xuất phải từ 1 trở lên.', 'error')
+      return
+    }
 
     setIsSaving(true)
     try {
@@ -403,6 +443,10 @@ export function ExpertSearchConfigTab({ onShowToast }) {
       const updated = await expertSearchConfigService.updateConfig(payload)
       if (updated) {
         setForm(mapDtoToForm(updated))
+      }
+      await refreshLivePreview()
+      if (previewKeyword.trim()) {
+        await handleTestSearch(previewKeyword)
       }
       notify(
         'Đã lưu cấu hình',
@@ -419,13 +463,34 @@ export function ExpertSearchConfigTab({ onShowToast }) {
     setIsResetting(true)
     try {
       const resetData = await expertSearchConfigService.resetDefaults()
-      setForm(mapDtoToForm(resetData))
+      const mapped = mapDtoToForm(resetData)
+      if (mapped) setForm(mapped)
+      await refreshLivePreview()
+      setPreviewSearchRes(null)
+      setPreviewKeyword('')
       setConfirmResetOpen(false)
-      notify('Đã khôi phục mặc định', 'Cấu hình đề xuất chuyên gia đã về mức chuẩn ban đầu.')
+      notify('Đã khôi phục mặc định', 'Cấu hình đề xuất chuyên gia đã được khôi phục từ máy chủ.')
     } catch (err) {
       notify('Lỗi khôi phục', err?.message || 'Không thể khôi phục mặc định.', 'error')
     } finally {
       setIsResetting(false)
+    }
+  }
+
+  const handleTestSearch = async (kwOverride) => {
+    const kw = (kwOverride !== undefined ? kwOverride : previewKeyword).trim()
+    setIsSearchingPreview(true)
+    try {
+      const res = await expertSearchConfigService.searchExperts({
+        keyword: kw || undefined,
+        page: 1,
+        size: form?.topFeaturedExpertsLimit || undefined,
+      })
+      setPreviewSearchRes(res)
+    } catch (err) {
+      notify('Lỗi tra cứu thử', err?.message || 'Không thể kiểm tra tìm kiếm chuyên gia.', 'error')
+    } finally {
+      setIsSearchingPreview(false)
     }
   }
 
@@ -439,6 +504,30 @@ export function ExpertSearchConfigTab({ onShowToast }) {
     )
   }
 
+  if (!form) {
+    return (
+      <Card>
+        <CardContent className="p-6 flex flex-col items-center gap-3 text-center">
+          <p className="text-sm font-semibold text-red-600">
+            {loadError || 'Không tải được cấu hình đề xuất chuyên gia.'}
+          </p>
+          <Button type="button" size="sm" onClick={loadAllFromBackend}>
+            Tải lại từ máy chủ
+          </Button>
+        </CardContent>
+      </Card>
+    )
+  }
+
+  const activeDefaultSortLabel =
+    publicSortData?.options?.find((o) => o.isDefault)?.label ||
+    sortOptionsCatalog.find((o) => o.value === form.defaultSortBy)?.label ||
+    form.defaultSortBy
+
+  const featuredSpecObjects = specializations.filter((s) =>
+    form.featuredSpecializationIds.includes(Number(s.id))
+  )
+
   return (
     <div className="flex flex-col gap-4">
       {/* Thanh điều khiển chính */}
@@ -446,10 +535,10 @@ export function ExpertSearchConfigTab({ onShowToast }) {
         <CardContent className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex flex-col gap-0.5">
             <h3 className="text-sm font-bold text-on-surface">
-              Quy tắc đề xuất & Tìm kiếm chuyên gia
+              Quy tắc đề xuất &amp; Tìm kiếm chuyên gia
             </h3>
             <p className="text-xs text-on-surface-variant">
-              Thiết lập trọng số xếp hạng đề xuất, thứ tự sắp xếp mặc định, điều kiện chứng chỉ và phạm vi tìm kiếm đồng bộ với ứng dụng di động.
+              Thiết lập trọng số xếp hạng đề xuất, số lượng chuyên gia nổi bật, thứ tự sắp xếp mặc định và phạm vi tìm kiếm đồng bộ trực tiếp với ứng dụng di động.
             </p>
           </div>
           <div className="flex items-center gap-2 shrink-0">
@@ -485,7 +574,7 @@ export function ExpertSearchConfigTab({ onShowToast }) {
                     Trọng số thuật toán đề xuất
                   </CardTitle>
                   <CardDescription className="text-xs">
-                    Tổng tỷ trọng của 5 tiêu chí phải bằng 100%
+                    Tổng tỷ trọng của các tiêu chí phải bằng 100%
                   </CardDescription>
                 </div>
                 <div className="flex items-center gap-2">
@@ -497,7 +586,7 @@ export function ExpertSearchConfigTab({ onShowToast }) {
                     />
                     Tổng: {totalWeight}% / 100%
                   </Badge>
-                  {!isWeightValid && (
+                  {!isWeightValid && totalWeight > 0 && (
                     <Button
                       type="button"
                       variant="outline"
@@ -513,7 +602,6 @@ export function ExpertSearchConfigTab({ onShowToast }) {
             </CardHeader>
 
             <CardContent className="pt-4 flex flex-col gap-3">
-              {/* Thanh phân bổ tỷ trọng */}
               <div className="w-full h-2 rounded-full bg-surface-container-high overflow-hidden flex">
                 <div
                   style={{ width: `${Math.min(100, totalWeight)}%` }}
@@ -524,7 +612,7 @@ export function ExpertSearchConfigTab({ onShowToast }) {
               </div>
 
               <div className="flex flex-col divide-y divide-outline-variant/30">
-                {WEIGHT_FIELDS.map((w) => {
+                {WEIGHT_FIELD_META.map((w) => {
                   const val = Number(form[w.key] || 0)
                   return (
                     <div key={w.key} className="py-3 first:pt-1 last:pb-0 flex flex-col gap-2">
@@ -576,21 +664,20 @@ export function ExpertSearchConfigTab({ onShowToast }) {
 
           <CardFooter className="pt-3 border-t border-outline-variant/30 text-[11px] text-on-surface-variant justify-between">
             <span>
-              Trọng số được áp dụng cho thứ hạng Top chuyên gia đề xuất khi chọn &quot;Đề xuất ưu tiên&quot;.
+              Trọng số được áp dụng trực tiếp khi xếp hạng chuyên gia đề xuất trên hệ thống.
             </span>
           </CardFooter>
         </Card>
 
-        {/* CỘT PHẢI: SẮP XẾP, ĐIỀU KIỆN HIỂN THỊ & PHẠM VI TÌM KIẾM */}
+        {/* CỘT PHẢI: SẮP XẾP, SỐ LƯỢNG ĐỀ XUẤT, ĐIỀU KIỆN HIỂN THỊ & PHẠM VI TÌM KIẾM */}
         <div className="lg:col-span-5 flex flex-col gap-4">
-          {/* Tiêu chuẩn sắp xếp & Hiển thị */}
           <Card>
             <CardHeader className="pb-3 border-b border-outline-variant/30">
               <CardTitle className="text-sm font-bold text-on-surface">
-                Sắp xếp mặc định & Điều kiện hiển thị
+                Sắp xếp mặc định &amp; Giới hạn đề xuất
               </CardTitle>
               <CardDescription className="text-xs">
-                Quy định cách xếp hạng Top chuyên gia đề xuất và tùy chọn sắp xếp trên ứng dụng
+                Quy định số lượng chuyên gia nổi bật, thứ tự xếp hạng mặc định và tùy chọn sắp xếp trên ứng dụng
               </CardDescription>
             </CardHeader>
             <CardContent className="pt-4 flex flex-col gap-3.5">
@@ -601,13 +688,38 @@ export function ExpertSearchConfigTab({ onShowToast }) {
                     <SelectValue placeholder="Chọn tiêu chí sắp xếp" />
                   </SelectTrigger>
                   <SelectContent>
-                    {SORT_OPTIONS.map((opt) => (
+                    {sortOptionsCatalog.map((opt) => (
                       <SelectItem key={opt.value} value={opt.value}>
                         {opt.label}
                       </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
+              </div>
+
+              <div className="flex flex-col gap-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <Label className="text-xs font-semibold">
+                    Số lượng chuyên gia đề xuất nổi bật
+                  </Label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={50}
+                    value={form.topFeaturedExpertsLimit}
+                    aria-label="Số lượng chuyên gia đề xuất nổi bật"
+                    onChange={(e) =>
+                      setForm((prev) => ({
+                        ...prev,
+                        topFeaturedExpertsLimit: Math.min(
+                          50,
+                          Math.max(1, Number(e.target.value) || 1)
+                        ),
+                      }))
+                    }
+                    className="w-16 h-8 text-center rounded-md border border-outline-variant/60 bg-surface-container-lowest font-semibold text-xs text-on-surface tabular-nums focus:outline-none focus:ring-1 focus:ring-primary"
+                  />
+                </div>
               </div>
 
               <label className="flex items-start gap-2.5 p-2.5 rounded-lg border border-outline-variant/40 bg-surface-container-low/40 cursor-pointer">
@@ -639,7 +751,7 @@ export function ExpertSearchConfigTab({ onShowToast }) {
                   Người dùng chỉ chọn được các tiêu chí được bật trong bộ lọc sắp xếp.
                 </p>
                 <div className="flex flex-col gap-1.5 mt-1">
-                  {SORT_OPTIONS.map((opt) => {
+                  {sortOptionsCatalog.map((opt) => {
                     const checked = form.allowedSortOptions.includes(opt.value)
                     const isDefault = opt.value === form.defaultSortBy
                     return (
@@ -675,7 +787,7 @@ export function ExpertSearchConfigTab({ onShowToast }) {
           <Card>
             <CardHeader className="pb-3 border-b border-outline-variant/30">
               <CardTitle className="text-sm font-bold text-on-surface">
-                Phạm vi tìm kiếm & Lĩnh vực ưu tiên
+                Phạm vi tìm kiếm &amp; Lĩnh vực ưu tiên
               </CardTitle>
               <CardDescription className="text-xs">
                 Các trường dữ liệu được quét khi người dùng nhập từ khóa
@@ -683,7 +795,7 @@ export function ExpertSearchConfigTab({ onShowToast }) {
             </CardHeader>
             <CardContent className="pt-4 flex flex-col gap-3.5">
               <div className="flex flex-col gap-1.5">
-                {SEARCHABLE_FIELD_OPTIONS.map((f) => {
+                {SEARCHABLE_FIELD_META.map((f) => {
                   const checked = Boolean(form.searchableFields[f.key])
                   return (
                     <label
@@ -712,7 +824,7 @@ export function ExpertSearchConfigTab({ onShowToast }) {
               {specializations.length > 0 && (
                 <div className="flex flex-col gap-2 pt-3 border-t border-outline-variant/30">
                   <div className="flex items-center justify-between">
-                    <Label className="text-xs font-semibold">Lĩnh vực ưu tiên đề xuất (+15 điểm)</Label>
+                    <Label className="text-xs font-semibold">Lĩnh vực ưu tiên đề xuất</Label>
                     {form.featuredSpecializationIds.length > 0 && (
                       <button
                         type="button"
@@ -724,7 +836,7 @@ export function ExpertSearchConfigTab({ onShowToast }) {
                     )}
                   </div>
                   <p className="text-[11px] text-on-surface-variant">
-                    Chuyên gia thuộc các lĩnh vực này sẽ được cộng điểm thưởng ưu tiên khi xếp hạng đề xuất. Để trống nếu áp dụng đồng đều.
+                    Chuyên gia thuộc các lĩnh vực được chọn sẽ được cộng điểm ưu tiên trong thuật toán xếp hạng đề xuất.
                   </p>
                   <div className="flex flex-wrap gap-1.5">
                     {specializations.map((spec) => {
@@ -752,11 +864,183 @@ export function ExpertSearchConfigTab({ onShowToast }) {
         </div>
       </div>
 
+      {/* KHỐI ĐỀ XUẤT & TRA CỨU THỬ TRỰC TIẾP TỪ API BACKEND (/api/v1/experts/featured & /api/v1/experts) */}
+      <Card>
+        <CardHeader className="pb-3 border-b border-outline-variant/30">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <CardTitle className="text-sm font-bold text-on-surface">
+                Xem trước kết quả đề xuất &amp; tìm kiếm đang áp dụng
+              </CardTitle>
+              <CardDescription className="text-xs">
+                Hiển thị danh sách chuyên gia và thứ tự xếp hạng thực tế theo cấu hình đã lưu
+              </CardDescription>
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={isLoadingPreview}
+              onClick={refreshLivePreview}
+              className="h-8 text-xs shrink-0"
+            >
+              {isLoadingPreview ? 'Đang tải...' : 'Làm mới kết quả'}
+            </Button>
+          </div>
+        </CardHeader>
+
+        <CardContent className="pt-4 flex flex-col gap-4">
+          <div className="flex flex-wrap items-center gap-2 text-xs text-on-surface-variant">
+            <span>
+              Tiêu chí sắp xếp đang kích hoạt:{' '}
+              <strong className="text-on-surface">{activeDefaultSortLabel}</strong>
+            </span>
+            <span>·</span>
+            <span>
+              Số tùy chọn cho phép:{' '}
+              <strong className="text-on-surface">
+                {(publicSortData?.options || []).length || form.allowedSortOptions.length}
+              </strong>
+            </span>
+            {featuredSpecObjects.length > 0 && (
+              <>
+                <span>·</span>
+                <span>Lĩnh vực ưu tiên:</span>
+                {featuredSpecObjects.map((s) => (
+                  <Badge key={s.id} variant="secondary" className="text-[11px]">
+                    {s.name}
+                  </Badge>
+                ))}
+              </>
+            )}
+          </div>
+
+          {/* Ô kiểm tra nhanh tìm kiếm theo phạm vi SearchableFields */}
+          <form
+            onSubmit={(e) => {
+              e.preventDefault()
+              handleTestSearch()
+            }}
+            className="flex flex-col sm:flex-row gap-2"
+          >
+            <input
+              type="text"
+              value={previewKeyword}
+              onChange={(e) => setPreviewKeyword(e.target.value)}
+              placeholder="Nhập từ khóa để kiểm tra kết quả tìm kiếm & đề xuất theo cấu hình đã lưu..."
+              className="flex-1 h-9 px-3 rounded-md border border-outline-variant/60 bg-surface-container-lowest text-xs text-on-surface focus:outline-none focus:ring-1 focus:ring-primary"
+            />
+            <Button type="submit" size="sm" variant="outline" disabled={isSearchingPreview}>
+              {isSearchingPreview ? 'Đang tìm...' : 'Kiểm tra tìm kiếm'}
+            </Button>
+            {previewSearchRes && (
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                onClick={() => {
+                  setPreviewKeyword('')
+                  setPreviewSearchRes(null)
+                }}
+              >
+                Xem Top đề xuất
+              </Button>
+            )}
+          </form>
+
+          {previewSearchRes ? (
+            <div className="flex flex-col gap-2">
+              <span className="text-xs font-semibold text-on-surface">
+                Kết quả tìm kiếm ({previewSearchRes.pagination?.totalItems ?? (previewSearchRes.items || []).length} chuyên gia)
+              </span>
+              {Array.isArray(previewSearchRes.items) && previewSearchRes.items.length > 0 ? (
+                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2.5">
+                  {previewSearchRes.items.map((exp, idx) => (
+                    <div
+                      key={exp.id || idx}
+                      className="p-3 rounded-lg border border-outline-variant/50 bg-surface-container-lowest flex items-start justify-between gap-2.5"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <p className="text-xs font-bold text-on-surface truncate">{exp.fullName}</p>
+                        <p className="text-[11px] text-on-surface-variant truncate mt-0.5">
+                          {exp.jobTitle}
+                          {exp.companyName ? ` · ${exp.companyName}` : ''}
+                        </p>
+                      </div>
+                      <span className="inline-block px-2 py-0.5 rounded bg-primary/10 text-primary font-bold text-[11px] tabular-nums shrink-0">
+                        {Number(exp.rankingScore || 0).toFixed(1)} điểm
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="p-3 rounded-lg border border-amber-500/30 bg-amber-500/5 text-xs text-on-surface">
+                  <p className="font-medium">
+                    {previewSearchRes.suggestion?.message || 'Không có kết quả phù hợp.'}
+                  </p>
+                </div>
+              )}
+            </div>
+          ) : (
+            <div className="flex flex-col gap-2">
+              <span className="text-xs font-semibold text-on-surface">
+                Danh sách chuyên gia đề xuất nổi bật hiện tại ({featuredExperts.length} chuyên gia)
+              </span>
+              {featuredExperts.length > 0 ? (
+                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2.5">
+                  {featuredExperts.map((exp, idx) => (
+                    <div
+                      key={exp.id || idx}
+                      className="p-3 rounded-lg border border-outline-variant/50 bg-surface-container-lowest flex items-start justify-between gap-2.5"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-1.5">
+                          <Badge variant="secondary" className="text-[10px] px-1.5 py-0 tabular-nums">
+                            #{idx + 1}
+                          </Badge>
+                          <p className="text-xs font-bold text-on-surface truncate">
+                            {exp.fullName}
+                          </p>
+                        </div>
+                        <p className="text-[11px] text-on-surface-variant truncate mt-0.5">
+                          {exp.jobTitle}
+                          {exp.companyName ? ` · ${exp.companyName}` : ''}
+                        </p>
+                        <div className="flex flex-wrap items-center gap-2 mt-1.5 text-[11px] text-on-surface-variant">
+                          <span>
+                            ★ {Number(exp.rating || 0) > 0 ? Number(exp.rating).toFixed(1) : 'Chưa có'} (
+                            {exp.totalReviews || 0})
+                          </span>
+                          <span>· {exp.completedConsultationsCount || 0} ca</span>
+                          <span>· {exp.verifiedCertificateCount || 0} chứng chỉ</span>
+                        </div>
+                      </div>
+                      <div className="text-right shrink-0">
+                        <span className="inline-block px-2 py-0.5 rounded bg-primary/10 text-primary font-bold text-[11px] tabular-nums">
+                          {Number(exp.rankingScore || 0).toFixed(1)} điểm
+                        </span>
+                        <p className="text-[11px] font-semibold text-emerald-700 mt-1 tabular-nums">
+                          {Number(exp.startingFee || 0).toLocaleString('vi-VN')} đ
+                        </p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-xs text-on-surface-variant py-2">
+                  Chưa có hồ sơ chuyên gia đang hoạt động thỏa điều kiện đề xuất.
+                </p>
+              )}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
       <ConfirmDialog
         open={confirmResetOpen}
         onOpenChange={setConfirmResetOpen}
         title="Khôi phục cấu hình mặc định"
-        description="Đưa toàn bộ trọng số xếp hạng, thứ tự mặc định và phạm vi tìm kiếm chuyên gia về mức mặc định ban đầu?"
+        description="Đưa toàn bộ trọng số xếp hạng, giới hạn đề xuất, thứ tự mặc định và phạm vi tìm kiếm chuyên gia về mức mặc định trên máy chủ?"
         confirmLabel={isResetting ? 'Đang khôi phục...' : 'Khôi phục'}
         onConfirm={handleConfirmReset}
       />

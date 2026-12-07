@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { expertService } from '@/services/expertService'
 import { expertCertificateConfigService } from '@/services/expertCertificateConfigService'
 import { ExpertSearchConfigTab } from '@/components/admin/ExpertSearchConfigTab'
@@ -45,6 +46,7 @@ import { NotificationDialog, ConfirmDialog } from '@/components/ui/notification-
 import { TablePagination, useClientPagination } from '@/components/ui/table-pagination'
 import { useDebounce } from '@/hooks/useDebounce'
 import { SectionLoading } from '@/components/ui/loading'
+import { formatDisputeReason } from '@/utils/disputeReason'
 
 const POPULAR_BANKS = [
   'Vietcombank',
@@ -221,78 +223,6 @@ const DISPUTE_DECISION_MAP = {
   PARTIAL: 'Hoàn tiền một phần theo tỷ lệ',
 }
 
-const DISPUTE_REASON_MAP = {
-  WRONG_TAX_LAW_ADVICE: 'Tư vấn sai quy định pháp luật thuế',
-  WRONG_ADVICE: 'Tư vấn sai quy định pháp luật thuế',
-  BAD_ADVICE: 'Nội dung tư vấn không chính xác',
-  UNPROFESSIONAL_BEHAVIOR: 'Thái độ ứng xử thiếu chuyên nghiệp',
-  RUDE_BEHAVIOR: 'Thái độ ứng xử thiếu chuẩn mực',
-  BAD_ATTITUDE: 'Thái độ tư vấn thiếu chuyên nghiệp',
-  EARLY_DISCONNECT: 'Chuyên gia rời phòng sớm / không đủ thời lượng',
-  SHORT_DURATION: 'Thời lượng tư vấn không đảm bảo theo lịch hẹn',
-  INCOMPLETE_CONSULTATION: 'Buổi tư vấn chưa giải quyết đầy đủ nội dung',
-  NETWORK_ISSUE: 'Sự cố đường truyền kết nối nghiêm trọng',
-  CONNECTION_ISSUE: 'Sự cố kết nối mạng trong buổi tư vấn',
-  TECHNICAL_ISSUE: 'Sự cố kỹ thuật âm thanh / hình ảnh',
-  AUDIO_VIDEO_ISSUE: 'Sự cố âm thanh hoặc hình ảnh khi tư vấn',
-  EXPERT_ABSENT: 'Chuyên gia vắng mặt trong phiên tư vấn',
-  EXPERT_NO_SHOW: 'Chuyên gia vắng mặt không tham gia ca tư vấn',
-  NO_SHOW: 'Chuyên gia vắng mặt trong phiên tư vấn',
-  LATE_ARRIVAL: 'Chuyên gia vào phòng tư vấn muộn',
-  EXPERT_LATE: 'Chuyên gia tham gia buổi tư vấn trễ giờ',
-  POOR_QUALITY: 'Chất lượng tư vấn không đạt yêu cầu',
-  LOW_QUALITY: 'Chất lượng buổi tư vấn chưa đạt cam kết',
-  POOR_SERVICE_QUALITY: 'Chất lượng dịch vụ tư vấn không đạt yêu cầu',
-  NOT_AS_DESCRIBED: 'Nội dung tư vấn không đúng mô tả chuyên môn',
-  OVERCHARGED: 'Khiếu nại về mức phí tư vấn',
-  FEE_DISPUTE: 'Tranh chấp về chi phí ca tư vấn',
-  OTHER: 'Lý do khiếu nại khác',
-}
-
-function formatDisputeReason(reason) {
-  if (!reason) return 'Lý do khác'
-  const raw = String(reason).trim()
-  const key = raw.toUpperCase()
-  if (DISPUTE_REASON_MAP[key]) return DISPUTE_REASON_MAP[key]
-
-  // Nếu là mã code tiếng Anh dạng SNAKE_CASE
-  if (/^[A-Z0-9_]+$/.test(key)) {
-    return key
-      .replace(/WRONG_TAX_LAW_ADVICE/g, 'Tư vấn sai quy định pháp luật thuế')
-      .replace(/UNPROFESSIONAL_BEHAVIOR/g, 'Thái độ ứng xử thiếu chuyên nghiệp')
-      .replace(/EARLY_DISCONNECT/g, 'Chuyên gia rời phòng sớm, không đủ thời lượng')
-      .replace(/NETWORK_ISSUE/g, 'Sự cố đường truyền kết nối')
-      .replace(/EXPERT_ABSENT|EXPERT_NO_SHOW|NO_SHOW/g, 'Chuyên gia vắng mặt trong ca tư vấn')
-      .replace(/EXPERT_LATE|LATE_ARRIVAL/g, 'Chuyên gia vào phòng tư vấn muộn')
-      .replace(/POOR_QUALITY|LOW_QUALITY/g, 'Chất lượng tư vấn không đạt yêu cầu')
-      .replace(/TECHNICAL_ISSUE|CONNECTION_ISSUE/g, 'Sự cố kỹ thuật / kết nối')
-      .replace(/WRONG|INCORRECT/g, 'Sai')
-      .replace(/TAX_LAW|TAX/g, 'luật thuế')
-      .replace(/ADVICE|CONSULTATION/g, 'tư vấn')
-      .replace(/UNPROFESSIONAL|RUDE/g, 'thiếu chuyên nghiệp')
-      .replace(/BEHAVIOR|ATTITUDE/g, 'Thái độ')
-      .replace(/EARLY/g, 'sớm')
-      .replace(/DISCONNECT|LEAVE/g, 'rời phòng / ngắt kết nối')
-      .replace(/NETWORK|CONNECTION|TECHNICAL/g, 'Kết nối / kỹ thuật')
-      .replace(/ISSUE|PROBLEM|ERROR/g, 'sự cố')
-      .replace(/EXPERT/g, 'Chuyên gia')
-      .replace(/USER|CLIENT|TAXPAYER/g, 'Khách hàng')
-      .replace(/ABSENT/g, 'vắng mặt')
-      .replace(/LATE/g, 'trễ giờ')
-      .replace(/POOR|LOW|BAD/g, 'chưa tốt')
-      .replace(/QUALITY|SERVICE/g, 'Chất lượng dịch vụ')
-      .replace(/OTHER/g, 'Lý do khác')
-      .replace(/_/g, ' ')
-      .trim()
-  }
-
-  // Nếu người dùng nhập tiếng Việt bị BE chuyển thành IN HOA toàn bộ
-  if (raw === raw.toUpperCase() && raw.length > 3) {
-    return raw.charAt(0).toUpperCase() + raw.slice(1).toLowerCase()
-  }
-
-  return raw
-}
 
 const PLATFORM_TX_TYPE_MAP = {
   COMMISSION_EARNED: { label: 'Thu hoa hồng ca tư vấn', isPositive: true },
@@ -440,8 +370,24 @@ function cleanVerificationNote(note) {
 // MAIN COMPONENT: ADMIN EXPERT MANAGEMENT PAGE
 // ═════════════════════════════════════════════════════════════════════════════
 
+const EXPERT_MGMT_TABS = [
+  'applications',
+  'disputes',
+  'specializations',
+  'fee-configs',
+  'expert-certificates',
+  'expert-search',
+  'platform-policy',
+]
+
+const SYSTEM_FUND_TABS = ['platform-wallet', 'withdrawals']
+
 export function AdminExpertManagementPage() {
-  const [activeTab, setActiveTab] = useState('applications')
+  const [searchParams] = useSearchParams()
+  const tabFromUrl = searchParams.get('tab')
+  const [activeTab, setActiveTab] = useState(
+    EXPERT_MGMT_TABS.includes(tabFromUrl) ? tabFromUrl : 'applications'
+  )
   const [pendingBadges, setPendingBadges] = useState({
     applications: 0,
     disputes: 0,
@@ -572,7 +518,11 @@ export function AdminExpertManagementPage() {
 }
 
 export function AdminSystemFundPage() {
-  const [activeTab, setActiveTab] = useState('platform-wallet')
+  const [searchParams] = useSearchParams()
+  const tabFromUrl = searchParams.get('tab')
+  const [activeTab, setActiveTab] = useState(
+    SYSTEM_FUND_TABS.includes(tabFromUrl) ? tabFromUrl : 'platform-wallet'
+  )
   const [pendingWithdrawals, setPendingWithdrawals] = useState(0)
 
   const refreshBadges = useCallback(async () => {
@@ -2464,15 +2414,24 @@ function DisputesTab({ onBadgeRefresh }) {
                       <div className="flex flex-col gap-1.5">
                         <Label>Tỷ lệ hoàn cho khách (%)</Label>
                         <Input
-                          type="number"
-                          min={1}
-                          max={99}
-                          value={resolveForm.refundPercent}
-                          onChange={(e) =>
+                          type="text"
+                          inputMode="numeric"
+                          placeholder="1–99"
+                          value={String(resolveForm.refundPercent ?? '')}
+                          onChange={(e) => {
+                            const digits = e.target.value.replace(/\D/g, '').slice(0, 2)
                             setResolveForm((prev) => ({
                               ...prev,
-                              refundPercent: Number(e.target.value) || 50,
+                              refundPercent: digits === '' ? '' : Number(digits),
                             }))
+                          }}
+                          onBlur={() =>
+                            setResolveForm((prev) => {
+                              const n = Number(prev.refundPercent)
+                              const clamped =
+                                !Number.isFinite(n) || n < 1 ? 1 : n > 99 ? 99 : n
+                              return { ...prev, refundPercent: clamped }
+                            })
                           }
                         />
                       </div>
@@ -4040,8 +3999,6 @@ function FeeConfigsTab() {
 
 function PlatformPolicyTab() {
   const [policy, setPolicy] = useState({
-    expertMinFeeVnd: 100000,
-    expertMaxFeeVnd: 2000000,
     bookingSlotHoldMinutes: 10,
     bookingMinLeadTimeHours: 4,
     expertConfirmTimeoutHours: 2,
@@ -4075,8 +4032,6 @@ function PlatformPolicyTab() {
       const data = await expertService.getPlatformPolicy()
       if (data) {
         setPolicy({
-          expertMinFeeVnd: data.expertMinFeeVnd ?? 100000,
-          expertMaxFeeVnd: data.expertMaxFeeVnd ?? 2000000,
           bookingSlotHoldMinutes: data.bookingSlotHoldMinutes ?? 10,
           bookingMinLeadTimeHours: data.bookingMinLeadTimeHours ?? 4,
           expertConfirmTimeoutHours: data.expertConfirmTimeoutHours ?? 2,
@@ -4114,10 +4069,6 @@ function PlatformPolicyTab() {
 
   const handleSubmit = async (e) => {
     e.preventDefault()
-    if (Number(policy.expertMinFeeVnd) > Number(policy.expertMaxFeeVnd)) {
-      showNotice('warning', 'Thông số chưa hợp lệ', 'Phí tối thiểu không được lớn hơn phí tối đa.')
-      return
-    }
     if (Number(policy.cancelFullRefundHours) < Number(policy.cancelPartialRefundHours)) {
       showNotice(
         'warning',
@@ -4130,8 +4081,6 @@ function PlatformPolicyTab() {
     setSaving(true)
     try {
       const payload = {
-        expertMinFeeVnd: Number(policy.expertMinFeeVnd),
-        expertMaxFeeVnd: Number(policy.expertMaxFeeVnd),
         bookingSlotHoldMinutes: Number(policy.bookingSlotHoldMinutes),
         bookingMinLeadTimeHours: Number(policy.bookingMinLeadTimeHours),
         expertConfirmTimeoutHours: Number(policy.expertConfirmTimeoutHours),
@@ -4212,9 +4161,6 @@ function PlatformPolicyTab() {
                 value={policy.platformCommissionRatePercent}
                 onChange={(e) => handleChange('platformCommissionRatePercent', e.target.value)}
               />
-              <span className="text-[11px] text-on-surface-variant">
-                Chuyên gia nhận {100 - Number(policy.platformCommissionRatePercent || 0)}% phí ca tư vấn
-              </span>
             </div>
 
             <div className="flex flex-col gap-1">
@@ -4225,29 +4171,6 @@ function PlatformPolicyTab() {
                 min={50000}
                 value={policy.expertMinWithdrawalVnd}
                 onChange={(e) => handleChange('expertMinWithdrawalVnd', e.target.value)}
-              />
-              <span className="text-[11px] text-on-surface-variant font-mono">
-                {formatCurrency(policy.expertMinWithdrawalVnd)} / lần rút
-              </span>
-            </div>
-
-            <div className="flex flex-col gap-1">
-              <Label>Phí tư vấn tối thiểu (VNĐ)</Label>
-              <Input
-                type="number"
-                step={10000}
-                value={policy.expertMinFeeVnd}
-                onChange={(e) => handleChange('expertMinFeeVnd', e.target.value)}
-              />
-            </div>
-
-            <div className="flex flex-col gap-1">
-              <Label>Phí tư vấn tối đa (VNĐ)</Label>
-              <Input
-                type="number"
-                step={50000}
-                value={policy.expertMaxFeeVnd}
-                onChange={(e) => handleChange('expertMaxFeeVnd', e.target.value)}
               />
             </div>
           </CardContent>
