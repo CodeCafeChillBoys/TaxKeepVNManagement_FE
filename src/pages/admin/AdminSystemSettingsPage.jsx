@@ -12,7 +12,6 @@ import { TaxDocumentTypeModal } from '@/components/admin/TaxDocumentTypeModal'
 import { MedicalCategoryTab } from '@/components/admin/MedicalCategoryTab'
 import { AiKeyManagementTab } from '@/components/admin/AiKeyManagementTab'
 import { AiPromptTemplateTab } from '@/components/admin/AiPromptTemplateTab'
-import { SystemConfigV1Tab } from '@/components/admin/SystemConfigV1Tab'
 import {
   DATA_TYPE_META,
   CONFIG_SORT_ORDER,
@@ -30,8 +29,17 @@ import {
 
 export function AdminSystemSettingsPage() {
   const [searchParams, setSearchParams] = useSearchParams()
-  // Tabs: 'ai-configs' | 'ai-keys' | 'ai-prompts' | 'domains' | 'document-types' | 'medical-categories' | 'system-configs' | 'system'
-  const activeTab = searchParams.get('tab') || 'ai-configs'
+  // Tabs: 'ai-configs' | 'ai-keys' | 'ai-prompts' | 'domains' | 'document-types' | 'medical-categories'
+  const VALID_TABS = [
+    'ai-configs',
+    'ai-keys',
+    'ai-prompts',
+    'domains',
+    'document-types',
+    'medical-categories',
+  ]
+  const rawTab = searchParams.get('tab')
+  const activeTab = VALID_TABS.includes(rawTab) ? rawTab : 'ai-configs'
 
   const handleTabChange = (tab) => {
     setSearchParams({ tab })
@@ -104,7 +112,9 @@ export function AdminSystemSettingsPage() {
   }
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     fetchConfigs()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   // Thêm mới hoặc Cập nhật tiêu chuẩn
@@ -256,7 +266,9 @@ export function AdminSystemSettingsPage() {
   }
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     fetchDomainRules()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   const handleOpenCreateModal = () => {
@@ -392,26 +404,7 @@ export function AdminSystemSettingsPage() {
   })
 
   // =========================================================================
-  // 3. THAM SỐ VẬN HÀNH CHUNG
-  // =========================================================================
-  const [systemConfig, setSystemConfig] = useState(() => {
-    try {
-      const saved = localStorage.getItem('taxkeep_system_config')
-      if (saved) return JSON.parse(saved)
-    } catch {
-      // Bỏ qua
-    }
-    return {
-      defaultTaxYear: '2026',
-      maxUploadSizeMb: '50',
-      strictDomainCheck: true,
-      autoActivateRules: true,
-    }
-  })
-  const [isSavingConfig, setIsSavingConfig] = useState(false)
-
-  // =========================================================================
-  // 4. PHÂN HỆ QUẢN TRỊ LOẠI CHỨNG TỪ THUẾ (TaxDocumentType)
+  // 3. PHÂN HỆ QUẢN TRỊ LOẠI CHỨNG TỪ THUẾ (TaxDocumentType)
   // =========================================================================
   const [docTypes, setDocTypes] = useState([])
   const [isLoadingDocTypes, setIsLoadingDocTypes] = useState(true)
@@ -443,7 +436,9 @@ export function AdminSystemSettingsPage() {
   }
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     fetchDocTypes()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [debouncedDocTypeSearch, docTypeFilterEligible])
 
   const handleOpenCreateDocType = () => {
@@ -481,21 +476,6 @@ export function AdminSystemSettingsPage() {
     }
   }
 
-  const handleSaveSystemConfig = (e) => {
-    e.preventDefault()
-    setIsSavingConfig(true)
-    try {
-      localStorage.setItem('taxkeep_system_config', JSON.stringify(systemConfig))
-      setTimeout(() => {
-        setIsSavingConfig(false)
-        showToast('Thành công', 'Đã lưu cấu hình tham số vận hành hệ thống.', 'success')
-      }, 300)
-    } catch {
-      setIsSavingConfig(false)
-      showToast('Lỗi', 'Không thể lưu cấu hình hệ thống.', 'error')
-    }
-  }
-
   const configsPagination = useClientPagination(sortedConfigs, 10)
   const domainsPagination = useClientPagination(filteredDomainRules, 10)
   const docTypesPagination = useClientPagination(docTypes, 10)
@@ -530,7 +510,7 @@ export function AdminSystemSettingsPage() {
             CẤU HÌNH HỆ THỐNG
           </h1>
           <p className="font-body-md text-on-surface-variant text-sm max-w-2xl">
-            Thiết lập tiêu chuẩn kiểm tra hóa đơn tự động, quản lý nguồn văn bản quy chuẩn và các quy chế vận hành chung.
+            Thiết lập tiêu chuẩn kiểm tra hóa đơn tự động, quản lý khóa kết nối dịch vụ, mẫu chỉ dẫn nghiệp vụ và danh mục nguồn văn bản quy chuẩn.
           </p>
         </div>
 
@@ -657,30 +637,6 @@ export function AdminSystemSettingsPage() {
         >
           <span className="material-symbols-outlined text-[18px]">medical_services</span>
           <span>Danh mục chi phí y tế</span>
-        </button>
-
-        <button
-          onClick={() => handleTabChange('system-configs')}
-          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer shrink-0 ${
-            activeTab === 'system-configs'
-              ? 'bg-primary text-on-primary shadow-xs'
-              : 'text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface'
-          }`}
-        >
-          <span className="material-symbols-outlined text-[18px]">database</span>
-          <span>Bảng tham số hệ thống</span>
-        </button>
-
-        <button
-          onClick={() => handleTabChange('system')}
-          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer shrink-0 ${
-            activeTab === 'system'
-              ? 'bg-primary text-on-primary shadow-xs'
-              : 'text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface'
-          }`}
-        >
-          <span className="material-symbols-outlined text-[18px]">settings</span>
-          <span>Tham số vận hành chung</span>
         </button>
       </div>
 
@@ -1212,152 +1168,6 @@ export function AdminSystemSettingsPage() {
             )}
           </div>
         </div>
-      )}
-
-      {/* Bảng system_configs của BE: CRUD qua /api/v1/system-configs */}
-      {activeTab === 'system-configs' && <SystemConfigV1Tab />}
-
-      {/* ========================================================================= */}
-      {/* TAB 3: THAM SỐ VẬN HÀNH CHUNG                                             */}
-      {/* ========================================================================= */}
-      {activeTab === 'system' && (
-        <form onSubmit={handleSaveSystemConfig} className="flex flex-col gap-space-lg">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-space-lg">
-            {/* Khối 1: Quy chế thẩm tra */}
-            <div className="p-space-xl rounded-2xl bg-surface-container-lowest border border-outline-variant/40 shadow-xs flex flex-col gap-space-md">
-              <div className="flex items-center gap-2 pb-space-sm border-b border-surface-container-high/60">
-                <span className="material-symbols-outlined text-primary text-[22px]">verified_user</span>
-                <h3 className="font-title-md text-title-md font-bold text-on-surface">
-                  Quy chế tiếp nhận văn bản
-                </h3>
-              </div>
-
-              {/* Bật/Tắt kiểm tra nguồn gốc nghiêm ngặt */}
-              <div className="flex items-start justify-between gap-4 py-2 border-b border-surface-container-high/40">
-                <div className="flex flex-col">
-                  <span className="text-xs font-bold text-on-surface">
-                    Kiểm tra nguồn văn bản bắt buộc
-                  </span>
-                  <span className="text-[11px] text-on-surface-variant mt-0.5 leading-relaxed">
-                    Chỉ tiếp nhận các văn bản pháp luật có đường dẫn nguồn thuộc danh mục tên miền hợp lệ đã được phê chuẩn.
-                  </span>
-                </div>
-                <label className="relative inline-flex items-center cursor-pointer shrink-0 mt-1">
-                  <input
-                    type="checkbox"
-                    checked={systemConfig.strictDomainCheck}
-                    onChange={(e) =>
-                      setSystemConfig({ ...systemConfig, strictDomainCheck: e.target.checked })
-                    }
-                    className="sr-only peer"
-                  />
-                  <div className="w-11 h-6 bg-surface-container-highest peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary"></div>
-                </label>
-              </div>
-
-              {/* Tự động kích hoạt quy tắc sau khi duyệt */}
-              <div className="flex items-start justify-between gap-4 py-2">
-                <div className="flex flex-col">
-                  <span className="text-xs font-bold text-on-surface">
-                    Tự động đưa quy tắc vào hiệu lực
-                  </span>
-                  <span className="text-[11px] text-on-surface-variant mt-0.5 leading-relaxed">
-                    Ngay sau khi quản trị viên hoàn tất thẩm định và bấm Phê duyệt, bộ quy tắc sẽ lập tức được áp dụng cho kỳ tính thuế.
-                  </span>
-                </div>
-                <label className="relative inline-flex items-center cursor-pointer shrink-0 mt-1">
-                  <input
-                    type="checkbox"
-                    checked={systemConfig.autoActivateRules}
-                    onChange={(e) =>
-                      setSystemConfig({ ...systemConfig, autoActivateRules: e.target.checked })
-                    }
-                    className="sr-only peer"
-                  />
-                  <div className="w-11 h-6 bg-surface-container-highest peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary"></div>
-                </label>
-              </div>
-            </div>
-
-            {/* Khối 2: Tham số xử lý tải lên */}
-            <div className="p-space-xl rounded-2xl bg-surface-container-lowest border border-outline-variant/40 shadow-xs flex flex-col gap-space-md">
-              <div className="flex items-center gap-2 pb-space-sm border-b border-surface-container-high/60">
-                <span className="material-symbols-outlined text-secondary text-[22px]">tune</span>
-                <h3 className="font-title-md text-title-md font-bold text-on-surface">
-                  Thông số xử lý văn bản
-                </h3>
-              </div>
-
-              {/* Năm tính thuế mặc định */}
-              <div className="flex flex-col gap-1.5 py-1 border-b border-surface-container-high/40 pb-3">
-                <label className="text-xs font-bold text-on-surface">
-                  Năm áp dụng mặc định khi tải lên
-                </label>
-                <div className="w-full">
-                  <Select
-                    value={systemConfig.defaultTaxYear}
-                    onValueChange={(value) =>
-                      setSystemConfig({ ...systemConfig, defaultTaxYear: value })
-                    }
-                  >
-                    <SelectTrigger className="w-full">
-                      <SelectValue placeholder="Chọn năm" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="2024">Năm 2024</SelectItem>
-                      <SelectItem value="2025">Năm 2025</SelectItem>
-                      <SelectItem value="2026">Năm 2026</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-              </div>
-
-              {/* Dung lượng tải lên tối đa */}
-              <div className="flex flex-col gap-1.5 py-1">
-                <div className="flex items-center justify-between">
-                  <label className="text-xs font-bold text-on-surface">
-                    Dung lượng tệp tài liệu tối đa
-                  </label>
-                  <span className="text-xs font-mono font-bold text-primary">
-                    {systemConfig.maxUploadSizeMb} MB
-                  </span>
-                </div>
-                <input
-                  type="range"
-                  min="5"
-                  max="100"
-                  step="5"
-                  value={systemConfig.maxUploadSizeMb}
-                  onChange={(e) =>
-                    setSystemConfig({ ...systemConfig, maxUploadSizeMb: e.target.value })
-                  }
-                  className="w-full accent-primary cursor-pointer"
-                />
-                <div className="flex justify-between text-[10px] text-on-surface-variant font-medium">
-                  <span>5 MB</span>
-                  <span>50 MB (Khuyên dùng)</span>
-                  <span>100 MB</span>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Nút lưu cấu hình vận hành */}
-          <div className="flex justify-end pt-space-xs">
-            <button
-              type="submit"
-              disabled={isSavingConfig}
-              className="px-6 py-2.5 rounded-xl bg-primary text-on-primary text-xs font-bold hover:bg-primary-container cursor-pointer shadow-xs disabled:opacity-50 flex items-center gap-2 transition-all"
-            >
-              {isSavingConfig ? (
-                <span className="w-4 h-4 border-2 border-on-primary border-t-transparent rounded-full animate-spin"></span>
-              ) : (
-                <span className="material-symbols-outlined text-[18px]">save</span>
-              )}
-              <span>Lưu tham số vận hành</span>
-            </button>
-          </div>
-        </form>
       )}
 
       {/* ========================================================================= */}

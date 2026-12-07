@@ -78,7 +78,7 @@ test.describe('Module 6: Phân quyền RBAC, Cấu hình Hệ thống, Hồ sơ 
     await expect(page).toHaveURL(/tab=domains/)
   })
 
-  test('ST-ADM-17: Kiểm tra Cấu hình hệ thống — Loại chứng từ thuế, Danh mục chi phí y tế & Tham số vận hành', async ({
+  test('ST-ADM-17: Kiểm tra Cấu hình hệ thống — Loại chứng từ thuế & Danh mục chi phí y tế', async ({
     page,
     request,
   }) => {
@@ -86,8 +86,6 @@ test.describe('Module 6: Phân quyền RBAC, Cấu hình Hệ thống, Hồ sơ 
 
     const docTypesTab = page.getByRole('button', { name: /Loại chứng từ thuế/i })
     const medicalTab = page.getByRole('button', { name: /Danh mục chi phí y tế/i })
-    const sysConfigsTab = page.getByRole('button', { name: /Bảng tham số hệ thống/i })
-    const generalSystemTab = page.getByRole('button', { name: /Tham số vận hành chung/i })
 
     await docTypesTab.click()
     await expect(page).toHaveURL(/tab=document-types/)
@@ -95,11 +93,8 @@ test.describe('Module 6: Phân quyền RBAC, Cấu hình Hệ thống, Hồ sơ 
     await medicalTab.click()
     await expect(page).toHaveURL(/tab=medical-categories/)
 
-    await sysConfigsTab.click()
-    await expect(page).toHaveURL(/tab=system-configs/)
-
-    await generalSystemTab.click()
-    await expect(page).toHaveURL(/tab=system\b/)
+    await expect(page.getByRole('button', { name: /Bảng tham số hệ thống/i })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: /Tham số vận hành chung/i })).toHaveCount(0)
   })
 
   test('ST-ADM-18: Kiểm tra Hồ sơ cá nhân & Bảo mật Quản trị viên (/admin/ho-so) — Validate định dạng SĐT/MST & Đổi mật khẩu', async ({
