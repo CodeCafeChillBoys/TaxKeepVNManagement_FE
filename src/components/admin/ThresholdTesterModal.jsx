@@ -45,7 +45,7 @@ export function ThresholdTesterModal({ isOpen, onClose }) {
 
   return (
     <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
-      <div className="bg-surface-container-lowest rounded-2xl shadow-2xl border border-outline-variant/50 max-w-lg w-full p-space-xl flex flex-col gap-space-md animate-in fade-in-0 zoom-in-95 max-h-[90vh] overflow-y-auto">
+      <div role="dialog" aria-modal="true" aria-labelledby="threshold-tester-title" className="bg-surface-container-lowest rounded-2xl shadow-2xl border border-outline-variant/50 max-w-lg w-full p-space-xl flex flex-col gap-space-md animate-in fade-in-0 zoom-in-95 max-h-[90vh] overflow-y-auto">
         {/* Header */}
         <div className="flex items-center justify-between pb-space-xs border-b border-surface-container-high/40">
           <div className="flex items-center gap-2.5">
@@ -53,7 +53,7 @@ export function ThresholdTesterModal({ isOpen, onClose }) {
               <span className="material-symbols-outlined text-[22px]">verified_user</span>
             </div>
             <div>
-              <h3 className="font-title-md text-title-md font-bold text-on-surface">
+              <h3 id="threshold-tester-title" className="font-title-md text-title-md font-bold text-on-surface">
                 Kiểm tra quy tắc xét duyệt theo loại chứng từ
               </h3>
               <p className="text-xs text-on-surface-variant">

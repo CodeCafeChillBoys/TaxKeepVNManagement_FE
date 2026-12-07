@@ -61,7 +61,7 @@ export function TaxDocumentUploadPage({ onUploadSuccess, onCancel }) {
 
   const loadUrlRules = async () => {
     try {
-      const res = await urlRuleService.getRules(false)
+      const res = await urlRuleService.getRules(true)
       const data = res?.data || res || []
       setUrlRules(Array.isArray(data) ? data : (data.data || []))
     } catch {
@@ -554,7 +554,10 @@ export function TaxDocumentUploadPage({ onUploadSuccess, onCancel }) {
       )
 
       const rawRes = uploadRes?.data || uploadRes
-      currentTaskId = rawRes?.taskId || null
+      if (typeof rawRes?.taskId !== 'string' || !rawRes.taskId.trim()) {
+        throw new Error('Máy chủ không trả về mã tác vụ bóc tách. Vui lòng thử lại sau.')
+      }
+      currentTaskId = rawRes.taskId
 
       setProcessProgress(45)
       setProcessStage(2)

@@ -63,13 +63,13 @@ export function DependentRuleModal({ mode = 'create', initialData = null, groups
 
   return (
     <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
-      <div className="bg-surface-container-lowest rounded-2xl shadow-2xl border border-outline-variant/50 max-w-xl w-full p-space-xl flex flex-col gap-space-md max-h-[92vh] overflow-y-auto">
+      <div role="dialog" aria-modal="true" aria-labelledby="dependent-rule-title" className="bg-surface-container-lowest rounded-2xl shadow-2xl border border-outline-variant/50 max-w-xl w-full p-space-xl flex flex-col gap-space-md max-h-[92vh] overflow-y-auto">
         <div className="flex items-center justify-between pb-space-xs border-b border-surface-container-high/40">
           <div className="flex items-center gap-2.5">
             <div className="w-10 h-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center">
               <span className="material-symbols-outlined text-[22px]">{isCreate ? 'note_add' : 'edit'}</span>
             </div>
-            <h3 className="font-title-md text-title-md font-bold text-on-surface">
+            <h3 id="dependent-rule-title" className="font-title-md text-title-md font-bold text-on-surface">
               {isCreate ? 'Thêm quy tắc giấy tờ' : 'Sửa quy tắc giấy tờ'}
             </h3>
           </div>

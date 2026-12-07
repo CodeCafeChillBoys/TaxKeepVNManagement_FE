@@ -110,14 +110,14 @@ export function AiPromptTemplateModal({
     const errs = {}
     if (mode === 'create') {
       if (!formData.prompt_key.trim()) {
-        errs.prompt_key = 'Mã khóa Prompt không được để trống.'
+        errs.prompt_key = 'Vui lòng nhập mã mẫu chỉ dẫn.'
       } else if (!/^[A-Z0-9_]+$/.test(formData.prompt_key.trim())) {
         errs.prompt_key = 'Mã khóa chỉ được chứa chữ hoa, số và dấu gạch dưới (VD: PROMPT_TAX_CHAT).'
       }
     }
 
     if (!formData.system_prompt.trim()) {
-      errs.system_prompt = 'Nội dung System Prompt không được để trống.'
+      errs.system_prompt = 'Vui lòng nhập nội dung chỉ dẫn hệ thống.'
     }
 
     setErrors(errs)

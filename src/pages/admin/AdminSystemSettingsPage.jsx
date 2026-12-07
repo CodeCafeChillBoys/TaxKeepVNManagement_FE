@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { systemConfigService } from '@/services/systemConfigService'
 import { urlRuleService } from '@/services/urlRuleService'
@@ -47,10 +47,13 @@ export function AdminSystemSettingsPage() {
 
   // Feedback Toast
   const [toast, setToast] = useState(null)
+  const toastTimer = useRef(null)
   const showToast = (title, message, type = 'success') => {
+    clearTimeout(toastTimer.current)
     setToast({ title, message, type })
-    setTimeout(() => setToast(null), 4000)
+    toastTimer.current = setTimeout(() => setToast(null), 4000)
   }
+  useEffect(() => () => clearTimeout(toastTimer.current), [])
 
   const formatDateTime = (dateStr) => {
     if (!dateStr) return '—'
@@ -197,8 +200,6 @@ export function AdminSystemSettingsPage() {
       if (c.is_deleted || !c.is_active) return false
     } else if (configFilterStatus === 'deleted') {
       if (!c.is_deleted) return false
-    } else {
-      if (c.is_deleted) return false
     }
 
     if (!debouncedConfigSearch.trim()) return true
@@ -220,13 +221,13 @@ export function AdminSystemSettingsPage() {
   })
 
   // Thống kê số lượng thực tế
-  const totalConfigsCount = configs.filter((c) => !c.is_deleted).length
+  const totalConfigsCount = configs.length
   const activeConfigsCount = configs.filter((c) => !c.is_deleted && c.is_active).length
   const deletedConfigsCount = configs.filter((c) => c.is_deleted).length
   const globalThresholdConfig = configs.find(
     (c) => c.config_key === 'AI_CONFIDENCE_THRESHOLD' && !c.is_deleted
   )
-  const currentGlobalThreshold = globalThresholdConfig ? globalThresholdConfig.config_value : '0.80'
+  const currentGlobalThreshold = globalThresholdConfig?.config_value
 
   // =========================================================================
   // 2. PHÂN HỆ NGUỒN VĂN BẢN PHÁP QUY (URL RULES)
@@ -380,15 +381,22 @@ export function AdminSystemSettingsPage() {
   }
 
   const handleConfirmDelete = async () => {
-    if (!deletingRule) return
+    if (!deletingRule || isDeleting) return
     setIsDeleting(true)
     try {
       await urlRuleService.deleteRule(deletingRule.id)
+      setDomainRules((rules) => rules.filter((rule) => rule.id !== deletingRule.id))
       showToast('Đã xóa', `Đã xóa tên miền ${deletingRule.domain} khỏi danh mục hợp lệ.`, 'success')
       setDeletingRule(null)
       await fetchDomainRules()
     } catch (err) {
-      showToast('Lỗi khi xóa', err.message || 'Không thể xóa quy tắc tên miền.', 'error')
+      if ((err.status ?? err.response?.status) === 404) {
+        setDomainRules((rules) => rules.filter((rule) => rule.id !== deletingRule.id))
+        setDeletingRule(null)
+        showToast('Không tìm thấy nguồn', 'Nguồn văn bản này không còn trong danh mục.', 'error')
+      } else {
+        showToast('Lỗi khi xóa', err.message || 'Không thể xóa quy tắc tên miền.', 'error')
+      }
     } finally {
       setIsDeleting(false)
     }
@@ -485,7 +493,8 @@ export function AdminSystemSettingsPage() {
       {/* Toast thông báo */}
       {toast && (
         <div
-          className={`fixed top-6 right-6 z-50 px-4 py-3 rounded-xl shadow-lg border text-sm font-medium flex items-center gap-2 animate-in fade-in slide-in-from-top-2 ${
+          role={toast.type === 'error' ? 'alert' : 'status'}
+          className={`fixed top-6 right-6 z-[110] max-w-[calc(100%-3rem)] px-4 py-3 rounded-xl shadow-lg border text-sm font-medium flex items-center gap-2 animate-in fade-in slide-in-from-top-2 ${
             toast.type === 'error'
               ? 'bg-red-50 border-red-200 text-red-800'
               : 'bg-emerald-50 border-emerald-200 text-emerald-800'
@@ -501,8 +510,8 @@ export function AdminSystemSettingsPage() {
       )}
 
       {/* Header & Tiêu đề trang */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-space-md">
-        <div className="flex flex-col gap-1">
+      <div className="flex flex-wrap items-center justify-between gap-space-md">
+        <div className="flex min-w-0 flex-[1_1_28rem] flex-col gap-1">
           <span className="font-label-sm uppercase tracking-wider text-secondary font-bold">
             QUẢN TRỊ THÔNG SỐ & TIÊU CHUẨN XÉT DUYỆT
           </span>
@@ -515,7 +524,7 @@ export function AdminSystemSettingsPage() {
         </div>
 
         {/* Action Header Button tương ứng theo Tab */}
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {activeTab === 'ai-configs' && (
             <>
               <button
@@ -576,7 +585,7 @@ export function AdminSystemSettingsPage() {
           }`}
         >
           <span className="material-symbols-outlined text-[18px]">fact_check</span>
-          <span>Tiêu chuẩn kiểm tra chứng từ ({totalConfigsCount || 6})</span>
+          <span>Tiêu chuẩn kiểm tra chứng từ ({totalConfigsCount})</span>
         </button>
 
         <button
@@ -657,7 +666,7 @@ export function AdminSystemSettingsPage() {
                   Tổng số tiêu chuẩn
                 </span>
                 <span className="font-headline-sm text-headline-sm font-extrabold text-on-surface">
-                  {totalConfigsCount || 6}
+                  {totalConfigsCount}
                 </span>
                 <span className="text-[10px] text-on-surface-variant/80 truncate">Đang quản trị trong hệ thống</span>
               </div>
@@ -689,7 +698,7 @@ export function AdminSystemSettingsPage() {
                   Độ chính xác chuẩn
                 </span>
                 <span className="font-headline-sm text-headline-sm font-extrabold text-on-surface">
-                  {currentGlobalThreshold ? `${(Number(currentGlobalThreshold) * 100).toFixed(0)}%` : '80%'}
+                  {currentGlobalThreshold == null ? '—' : `${(Number(currentGlobalThreshold) * 100).toFixed(0)}%`}
                 </span>
                 <span className="text-[10px] text-on-surface-variant/80 truncate">Mức tin cậy tối thiểu chung</span>
               </div>
@@ -749,7 +758,7 @@ export function AdminSystemSettingsPage() {
                       : 'text-on-surface-variant hover:text-on-surface'
                   }`}
                 >
-                  Tất cả ({totalConfigsCount || 6})
+                  Tất cả ({totalConfigsCount})
                 </button>
                 <button
                   type="button"
@@ -1115,8 +1124,9 @@ export function AdminSystemSettingsPage() {
                           </td>
                           <td className="py-3.5 px-4 text-center">
                             <button
+                              type="button"
                               onClick={() => handleToggleRuleStatus(r)}
-                              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-outline-variant/40 bg-surface-container-low text-xs font-medium text-on-surface hover:bg-surface-container cursor-pointer transition-colors"
+                              className="inline-flex items-center gap-1.5 whitespace-nowrap px-2.5 py-1 rounded-md border border-outline-variant/40 bg-surface-container-low text-xs font-medium text-on-surface hover:bg-surface-container cursor-pointer transition-colors"
                             >
                               <span
                                 className={`w-1.5 h-1.5 rounded-full ${
@@ -1301,7 +1311,7 @@ export function AdminSystemSettingsPage() {
                     <tr className="border-b border-surface-container-high/60 bg-surface-container/40 text-[11px] font-bold text-on-surface-variant uppercase tracking-wider">
                       <th className="py-3.5 px-4">Tên loại chứng từ</th>
                       <th className="py-3.5 px-4">Mô tả nhận diện</th>
-                      <th className="py-3.5 px-4 text-center">Quy định giảm trừ</th>
+                      <th className="py-3.5 px-4 text-center">Trạng thái giảm trừ trong hệ thống</th>
                       <th className="py-3.5 px-4 text-right">Thao tác</th>
                     </tr>
                   </thead>
@@ -1326,7 +1336,7 @@ export function AdminSystemSettingsPage() {
                               }`}
                             />
                             <span>
-                              {item.isTaxEligible ? 'Đủ điều kiện giảm trừ' : 'Không tính giảm trừ'}
+                              {item.isTaxEligible ? 'Cho phép tính giảm trừ' : 'Không tính giảm trừ'}
                             </span>
                           </span>
                         </td>
@@ -1409,14 +1419,14 @@ export function AdminSystemSettingsPage() {
 
         return (
           <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
-            <div className="bg-surface-container-lowest rounded-2xl shadow-2xl border border-outline-variant/50 max-w-lg w-full p-space-xl flex flex-col gap-space-md animate-in fade-in-0 zoom-in-95">
+            <div role="dialog" aria-modal="true" aria-labelledby="config-details-title" className="bg-surface-container-lowest rounded-2xl shadow-2xl border border-outline-variant/50 max-w-lg w-full p-space-xl flex flex-col gap-space-md animate-in fade-in-0 zoom-in-95">
               <div className="flex items-center justify-between pb-space-xs border-b border-surface-container-high/40">
                 <div className="flex items-center gap-2.5">
                   <div className={`w-9 h-9 rounded-xl ${friendly.badgeClass} flex items-center justify-center`}>
                     <span className="material-symbols-outlined text-[20px]">{friendly.icon}</span>
                   </div>
                   <div>
-                    <h3 className="font-title-md text-title-md font-bold text-on-surface">
+                    <h3 id="config-details-title" className="font-title-md text-title-md font-bold text-on-surface">
                       Chi tiết tiêu chuẩn kiểm tra
                     </h3>
                     <p className="text-[11px] text-on-surface-variant">
@@ -1547,13 +1557,13 @@ export function AdminSystemSettingsPage() {
       {/* Modal Xác nhận Chuyển vào Lưu trữ */}
       {deletingConfig && (
         <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-surface-container-lowest rounded-2xl shadow-xl border border-outline-variant/50 max-w-md w-full p-space-xl flex flex-col gap-space-md animate-in fade-in-0 zoom-in-95">
+          <div role="dialog" aria-modal="true" aria-labelledby="archive-config-title" className="bg-surface-container-lowest rounded-2xl shadow-xl border border-outline-variant/50 max-w-md w-full p-space-xl flex flex-col gap-space-md animate-in fade-in-0 zoom-in-95">
             <div className="flex items-start gap-3">
               <div className="w-10 h-10 rounded-full bg-amber-500/10 text-amber-600 flex items-center justify-center shrink-0">
                 <span className="material-symbols-outlined text-[24px]">inventory_2</span>
               </div>
               <div className="flex flex-col">
-                <h4 className="font-title-sm text-title-sm font-bold text-on-surface">
+                <h4 id="archive-config-title" className="font-title-sm text-title-sm font-bold text-on-surface">
                   Chuyển vào mục lưu trữ
                 </h4>
                 <p className="text-xs text-on-surface-variant mt-1 leading-relaxed">
@@ -1591,13 +1601,13 @@ export function AdminSystemSettingsPage() {
       {/* Modal Xác nhận Kích hoạt lại */}
       {restoringConfig && (
         <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-surface-container-lowest rounded-2xl shadow-xl border border-outline-variant/50 max-w-md w-full p-space-xl flex flex-col gap-space-md animate-in fade-in-0 zoom-in-95">
+          <div role="dialog" aria-modal="true" aria-labelledby="restore-config-title" className="bg-surface-container-lowest rounded-2xl shadow-xl border border-outline-variant/50 max-w-md w-full p-space-xl flex flex-col gap-space-md animate-in fade-in-0 zoom-in-95">
             <div className="flex items-start gap-3">
               <div className="w-10 h-10 rounded-full bg-emerald-500/10 text-emerald-600 flex items-center justify-center shrink-0">
                 <span className="material-symbols-outlined text-[24px]">unarchive</span>
               </div>
               <div className="flex flex-col">
-                <h4 className="font-title-sm text-title-sm font-bold text-on-surface">
+                <h4 id="restore-config-title" className="font-title-sm text-title-sm font-bold text-on-surface">
                   Kích hoạt lại tiêu chuẩn xét duyệt
                 </h4>
                 <p className="text-xs text-on-surface-variant mt-1 leading-relaxed">
@@ -1638,11 +1648,11 @@ export function AdminSystemSettingsPage() {
       {/* Modal Xem chi tiết một quy tắc URL */}
       {viewingRule && (
         <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-surface-container-lowest rounded-2xl shadow-2xl border border-outline-variant/50 max-w-lg w-full p-space-xl flex flex-col gap-space-md animate-in fade-in-0 zoom-in-95">
+          <div role="dialog" aria-modal="true" aria-labelledby="domain-details-title" className="bg-surface-container-lowest rounded-2xl shadow-2xl border border-outline-variant/50 max-w-lg w-full p-space-xl flex flex-col gap-space-md animate-in fade-in-0 zoom-in-95">
             <div className="flex items-center justify-between pb-space-xs border-b border-surface-container-high/40">
               <div className="flex items-center gap-2">
                 <span className="material-symbols-outlined text-primary text-[22px]">verified</span>
-                <h3 className="font-title-md text-title-md font-bold text-on-surface">
+                <h3 id="domain-details-title" className="font-title-md text-title-md font-bold text-on-surface">
                   Chi tiết tên miền hợp lệ
                 </h3>
               </div>
@@ -1705,13 +1715,13 @@ export function AdminSystemSettingsPage() {
       {/* Modal Thêm mới / Cập nhật Tên miền */}
       {isFormModalOpen && (
         <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-surface-container-lowest rounded-2xl shadow-2xl border border-outline-variant/50 max-w-md w-full p-space-xl flex flex-col gap-space-md animate-in fade-in-0 zoom-in-95">
+          <div role="dialog" aria-modal="true" aria-labelledby="domain-form-title" className="bg-surface-container-lowest rounded-2xl shadow-2xl border border-outline-variant/50 max-w-md w-full p-space-xl flex flex-col gap-space-md animate-in fade-in-0 zoom-in-95">
             <div className="flex items-center justify-between pb-space-xs border-b border-surface-container-high/40">
               <div className="flex items-center gap-2">
                 <span className="material-symbols-outlined text-primary text-[22px]">
                   {formMode === 'create' ? 'add_link' : 'edit_document'}
                 </span>
-                <h3 className="font-title-md text-title-md font-bold text-on-surface">
+                <h3 id="domain-form-title" className="font-title-md text-title-md font-bold text-on-surface">
                   {formMode === 'create' ? 'Thêm cổng thông tin nguồn hợp lệ' : 'Cập nhật cổng thông tin nguồn'}
                 </h3>
               </div>
@@ -1828,13 +1838,13 @@ export function AdminSystemSettingsPage() {
       {/* Modal Xác nhận Xóa Tên miền */}
       {deletingRule && (
         <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-surface-container-lowest rounded-2xl shadow-xl border border-outline-variant/50 max-w-md w-full p-space-xl flex flex-col gap-space-md animate-in fade-in-0 zoom-in-95">
+          <div role="dialog" aria-modal="true" aria-labelledby="delete-domain-title" className="bg-surface-container-lowest rounded-2xl shadow-xl border border-outline-variant/50 max-w-md w-full p-space-xl flex flex-col gap-space-md animate-in fade-in-0 zoom-in-95">
             <div className="flex items-start gap-3">
               <div className="w-10 h-10 rounded-full bg-error-container/40 text-error flex items-center justify-center shrink-0">
                 <span className="material-symbols-outlined text-[24px]">warning</span>
               </div>
               <div className="flex flex-col">
-                <h4 className="font-title-sm text-title-sm font-bold text-on-surface">
+                <h4 id="delete-domain-title" className="font-title-sm text-title-sm font-bold text-on-surface">
                   Xác nhận xóa quy tắc kiểm tra URL
                 </h4>
                 <p className="text-xs text-on-surface-variant mt-1 leading-relaxed">
@@ -1846,6 +1856,7 @@ export function AdminSystemSettingsPage() {
             <div className="flex items-center justify-end gap-2 pt-space-sm border-t border-surface-container-high/40">
               <button
                 onClick={() => setDeletingRule(null)}
+                disabled={isDeleting}
                 className="px-4 py-2 rounded-lg text-xs font-semibold text-on-surface hover:bg-surface-container cursor-pointer"
               >
                 Hủy bỏ

@@ -201,6 +201,7 @@ export function ExpertSearchConfigTab({ onShowToast }) {
   const [isLoading, setIsLoading] = useState(true)
   const [loadError, setLoadError] = useState('')
   const [isSaving, setIsSaving] = useState(false)
+  const [saveStatus, setSaveStatus] = useState('')
   const [isResetting, setIsResetting] = useState(false)
   const [confirmResetOpen, setConfirmResetOpen] = useState(false)
 
@@ -437,6 +438,7 @@ export function ExpertSearchConfigTab({ onShowToast }) {
       return
     }
 
+    setSaveStatus('')
     setIsSaving(true)
     try {
       const payload = mapFormToDto(form)
@@ -444,14 +446,11 @@ export function ExpertSearchConfigTab({ onShowToast }) {
       if (updated) {
         setForm(mapDtoToForm(updated))
       }
+      setSaveStatus('Đã lưu cấu hình đề xuất và tìm kiếm chuyên gia.')
       await refreshLivePreview()
       if (previewKeyword.trim()) {
         await handleTestSearch(previewKeyword)
       }
-      notify(
-        'Đã lưu cấu hình',
-        'Quy tắc đề xuất và tìm kiếm chuyên gia đã được cập nhật và áp dụng ngay trên ứng dụng.'
-      )
     } catch (err) {
       notify('Lỗi cập nhật', err?.message || 'Không thể lưu cấu hình lúc này.', 'error')
     } finally {
@@ -530,6 +529,12 @@ export function ExpertSearchConfigTab({ onShowToast }) {
 
   return (
     <div className="flex flex-col gap-4">
+      {saveStatus && (
+        <div role="status" className="flex items-center justify-between gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800">
+          {saveStatus}
+          <button type="button" onClick={() => setSaveStatus('')} className="cursor-pointer font-semibold">Đóng</button>
+        </div>
+      )}
       {/* Thanh điều khiển chính */}
       <Card>
         <CardContent className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -644,7 +649,7 @@ export function ExpertSearchConfigTab({ onShowToast }) {
                         type="range"
                         min={0}
                         max={100}
-                        step={5}
+                        step={1}
                         value={val}
                         aria-label={`Thanh trượt ${w.label}`}
                         onChange={(e) =>

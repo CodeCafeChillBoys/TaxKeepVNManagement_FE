@@ -5,6 +5,7 @@ import { AI_KEY_STATUS_MAP, AI_PROVIDER_LABELS } from '@/utils/configDataTypeUti
 const GATEWAY_AI_KEYS_PATH = '/ai/api/ai-keys'
 const ADMIN_AI_KEYS_PATH = '/api/v1/admin/ai-keys'
 const DIRECT_AI_KEYS_PATH = '/api/ai-keys'
+const INVALID_KEY = 'API_KEY_INVALID'
 
 function extractNestedDetail(rawDetail) {
   if (!rawDetail) return ''
@@ -36,10 +37,13 @@ function normalizeError(err, fallbackMsg) {
   const data = err?.data || err?.response?.data
   const detailMsg = extractNestedDetail(data?.detail)
   const rawMessage = detailMsg || data?.message || err?.message || ''
-  const resolved = pickApiErrorMessage(data?.errorCode || err?.errorCode, rawMessage, fallbackMsg)
+  const invalidKey = isInvalidKeyError(err)
+  const resolved = invalidKey
+    ? 'Khóa kết nối không hợp lệ. Vui lòng kiểm tra khóa và thử lại.'
+    : pickApiErrorMessage(data?.errorCode || err?.errorCode, rawMessage, fallbackMsg)
   const wrapped = new Error(resolved || fallbackMsg)
   wrapped.status = err?.status || err?.response?.status
-  wrapped.errorCode = data?.errorCode || err?.errorCode || null
+  wrapped.errorCode = invalidKey ? INVALID_KEY : data?.errorCode || err?.errorCode || null
   wrapped.data = data
   return wrapped
 }
@@ -78,8 +82,14 @@ function isHtmlFallbackResponse(res) {
   return typeof res === 'string' && res.trim().startsWith('<')
 }
 
+function isInvalidKeyError(err) {
+  const data = err?.data ?? err?.response?.data
+  const detail = extractNestedDetail(data?.detail)
+  return (data?.errorCode ?? err?.errorCode) === INVALID_KEY || /\bAPI_KEY_INVALID\b/.test(detail)
+}
+
 function isRouteFallbackError(err) {
-  if (!err) return false
+  if (!err || isInvalidKeyError(err)) return false
   const status = err?.status || err?.response?.status
   if (!err?.response || status === 404 || status === 502 || status === 504) {
     return true

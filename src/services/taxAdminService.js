@@ -2,7 +2,7 @@ import { apiClient } from './apiClient'
 
 /**
  * Service thao tác với Quản trị viên Luật thuế (Tax Admin)
- * Routing qua ApiGateway: http://localhost:5000/api/admin/tax-rules
+ * Routing qua ApiGateway tới TaxAdminController.
  */
 export const taxAdminService = {
   /**
@@ -19,7 +19,7 @@ export const taxAdminService = {
     if (name?.trim()) formData.append('Name', name.trim())
     if (sourceUrl?.trim()) formData.append('SourceUrl', sourceUrl.trim())
 
-    return await apiClient.post('/api/admin/tax-rules/upload', formData, {
+    return apiClient.post('/api/v1/admin/tax-rules/upload', formData, {
       headers: {
         'Content-Type': undefined,
       },

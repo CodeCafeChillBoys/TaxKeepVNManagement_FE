@@ -3306,7 +3306,7 @@ function SpecializationsTab() {
   const [loading, setLoading] = useState(true)
   const [dialogOpen, setDialogOpen] = useState(false)
   const [editingItem, setEditingItem] = useState(null)
-  const [formData, setFormData] = useState({ name: '', description: '', isActive: true })
+  const [formData, setFormData] = useState({ code: '', name: '', description: '', isActive: true })
   const [saving, setSaving] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState({ open: false, item: null, loading: false })
   const [notice, setNotice] = useState({ open: false, type: 'info', title: '', description: '' })
@@ -3334,7 +3334,7 @@ function SpecializationsTab() {
 
   const openCreate = () => {
     setEditingItem(null)
-    setFormData({ name: '', description: '', isActive: true })
+    setFormData({ code: '', name: '', description: '', isActive: true })
     setDialogOpen(true)
   }
 
@@ -3350,23 +3350,31 @@ function SpecializationsTab() {
 
   const handleSave = async (e) => {
     e.preventDefault()
-    if (!formData.name.trim()) {
-      showNotice('warning', 'Thiếu tên lĩnh vực', 'Vui lòng nhập tên lĩnh vực tư vấn.')
+    const name = formData.name.trim()
+    const code = formData.code?.trim().toUpperCase()
+    if (name.length < 2 || name.length > 150) {
+      showNotice('warning', 'Tên lĩnh vực chưa hợp lệ', 'Tên lĩnh vực phải từ 2 đến 150 ký tự.')
+      return
+    }
+    if (!editingItem && !/^[A-Z0-9_]{2,50}$/.test(code)) {
+      showNotice('warning', 'Mã lĩnh vực chưa hợp lệ', 'Mã phải có từ 2 đến 50 ký tự, gồm chữ in hoa, số hoặc dấu gạch dưới.')
       return
     }
     setSaving(true)
     try {
       if (editingItem) {
         await expertService.updateSpecialization(editingItem.id, {
-          name: formData.name.trim(),
+          name,
           description: formData.description.trim() || null,
           isActive: Boolean(formData.isActive),
         })
         showNotice('success', 'Đã cập nhật', 'Thông tin lĩnh vực tư vấn đã được lưu.')
       } else {
         await expertService.createSpecialization({
-          name: formData.name.trim(),
+          code,
+          name,
           description: formData.description.trim() || null,
+          isActive: formData.isActive,
         })
         showNotice('success', 'Đã thêm mới', 'Lĩnh vực tư vấn mới đã được tạo.')
       }
@@ -3498,11 +3506,26 @@ function SpecializationsTab() {
             </DialogTitle>
           </DialogHeader>
           <form onSubmit={handleSave} className="flex flex-col gap-3.5">
+            {!editingItem && (
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="specialization-code">Mã lĩnh vực <span className="text-red-600">*</span></Label>
+                <Input
+                  id="specialization-code"
+                  required
+                  maxLength={50}
+                  value={formData.code}
+                  onChange={(e) => setFormData((prev) => ({ ...prev, code: e.target.value.toUpperCase() }))}
+                />
+              </div>
+            )}
             <div className="flex flex-col gap-1.5">
-              <Label>
+              <Label htmlFor="specialization-name">
                 Tên lĩnh vực <span className="text-red-600">*</span>
               </Label>
               <Input
+                id="specialization-name"
+                required
+                maxLength={150}
                 placeholder="VD: Quyết toán thuế TNCN"
                 value={formData.name}
                 onChange={(e) => setFormData((prev) => ({ ...prev, name: e.target.value }))}
@@ -3998,25 +4021,8 @@ function FeeConfigsTab() {
 // ═════════════════════════════════════════════════════════════════════════════
 
 function PlatformPolicyTab() {
-  const [policy, setPolicy] = useState({
-    bookingSlotHoldMinutes: 10,
-    bookingMinLeadTimeHours: 4,
-    expertConfirmTimeoutHours: 2,
-    platformCommissionRatePercent: 20,
-    sessionOpenBeforeMinutes: 10,
-    sessionNoShowMinutes: 15,
-    ratingWindowDays: 7,
-    escrowCooldownHours: 24,
-    cancelFullRefundHours: 24,
-    cancelPartialRefundHours: 4,
-    cancelPartialRefundPercent: 50,
-    expertMaxDailySlots: 6,
-    expertMinWithdrawalVnd: 500000,
-    expertLateCancelHours: 12,
-    expertLateCancelPenaltyVnd: 100000,
-    disputeWindowHours: 24,
-    disputeExpertReplyHours: 24,
-  })
+  const [policy, setPolicy] = useState({})
+  const [loaded, setLoaded] = useState(false)
   const [updatedAt, setUpdatedAt] = useState(null)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -4028,30 +4034,31 @@ function PlatformPolicyTab() {
 
   const fetchPolicy = useCallback(async () => {
     setLoading(true)
+    setLoaded(false)
     try {
       const data = await expertService.getPlatformPolicy()
-      if (data) {
-        setPolicy({
-          bookingSlotHoldMinutes: data.bookingSlotHoldMinutes ?? 10,
-          bookingMinLeadTimeHours: data.bookingMinLeadTimeHours ?? 4,
-          expertConfirmTimeoutHours: data.expertConfirmTimeoutHours ?? 2,
-          platformCommissionRatePercent: data.platformCommissionRatePercent ?? 20,
-          sessionOpenBeforeMinutes: data.sessionOpenBeforeMinutes ?? 10,
-          sessionNoShowMinutes: data.sessionNoShowMinutes ?? 15,
-          ratingWindowDays: data.ratingWindowDays ?? 7,
-          escrowCooldownHours: data.escrowCooldownHours ?? 24,
-          cancelFullRefundHours: data.cancelFullRefundHours ?? 24,
-          cancelPartialRefundHours: data.cancelPartialRefundHours ?? 4,
-          cancelPartialRefundPercent: data.cancelPartialRefundPercent ?? 50,
-          expertMaxDailySlots: data.expertMaxDailySlots ?? 6,
-          expertMinWithdrawalVnd: data.expertMinWithdrawalVnd ?? 500000,
-          expertLateCancelHours: data.expertLateCancelHours ?? 12,
-          expertLateCancelPenaltyVnd: data.expertLateCancelPenaltyVnd ?? 100000,
-          disputeWindowHours: data.disputeWindowHours ?? 24,
-          disputeExpertReplyHours: data.disputeExpertReplyHours ?? 24,
-        })
-        setUpdatedAt(data.updatedAt)
-      }
+      if (!data) throw new Error('Máy chủ chưa trả về chính sách vận hành.')
+      setPolicy({
+        bookingSlotHoldMinutes: data.bookingSlotHoldMinutes ?? '',
+        bookingMinLeadTimeHours: data.bookingMinLeadTimeHours ?? '',
+        expertConfirmTimeoutHours: data.expertConfirmTimeoutHours ?? '',
+        platformCommissionRatePercent: data.platformCommissionRatePercent ?? '',
+        sessionOpenBeforeMinutes: data.sessionOpenBeforeMinutes ?? '',
+        sessionNoShowMinutes: data.sessionNoShowMinutes ?? '',
+        ratingWindowDays: data.ratingWindowDays ?? '',
+        escrowCooldownHours: data.escrowCooldownHours ?? '',
+        cancelFullRefundHours: data.cancelFullRefundHours ?? '',
+        cancelPartialRefundHours: data.cancelPartialRefundHours ?? '',
+        cancelPartialRefundPercent: data.cancelPartialRefundPercent ?? '',
+        expertMaxDailySlots: data.expertMaxDailySlots ?? '',
+        expertMinWithdrawalVnd: data.expertMinWithdrawalVnd ?? '',
+        expertLateCancelHours: data.expertLateCancelHours ?? '',
+        expertLateCancelPenaltyVnd: data.expertLateCancelPenaltyVnd ?? '',
+        disputeWindowHours: data.disputeWindowHours ?? '',
+        disputeExpertReplyHours: data.disputeExpertReplyHours ?? '',
+      })
+      setUpdatedAt(data.updatedAt)
+      setLoaded(true)
     } catch (err) {
       showNotice('error', 'Không thể tải chính sách vận hành', err.message)
     } finally {
@@ -4069,7 +4076,14 @@ function PlatformPolicyTab() {
 
   const handleSubmit = async (e) => {
     e.preventDefault()
-    if (Number(policy.cancelFullRefundHours) < Number(policy.cancelPartialRefundHours)) {
+    if (!loaded || saving) return
+    if (Object.values(policy).some((value) => String(value).trim() === '' || !Number.isFinite(Number(value)))) {
+      showNotice('warning', 'Thiếu thông số', 'Vui lòng nhập đầy đủ các thông số vận hành.')
+      return
+    }
+
+    const payload = Object.fromEntries(Object.entries(policy).map(([key, value]) => [key, Number(value)]))
+    if (payload.cancelFullRefundHours < payload.cancelPartialRefundHours) {
       showNotice(
         'warning',
         'Thông số chưa hợp lệ',
@@ -4080,25 +4094,6 @@ function PlatformPolicyTab() {
 
     setSaving(true)
     try {
-      const payload = {
-        bookingSlotHoldMinutes: Number(policy.bookingSlotHoldMinutes),
-        bookingMinLeadTimeHours: Number(policy.bookingMinLeadTimeHours),
-        expertConfirmTimeoutHours: Number(policy.expertConfirmTimeoutHours),
-        platformCommissionRatePercent: Number(policy.platformCommissionRatePercent),
-        sessionOpenBeforeMinutes: Number(policy.sessionOpenBeforeMinutes),
-        sessionNoShowMinutes: Number(policy.sessionNoShowMinutes),
-        ratingWindowDays: Number(policy.ratingWindowDays),
-        escrowCooldownHours: Number(policy.escrowCooldownHours),
-        cancelFullRefundHours: Number(policy.cancelFullRefundHours),
-        cancelPartialRefundHours: Number(policy.cancelPartialRefundHours),
-        cancelPartialRefundPercent: Number(policy.cancelPartialRefundPercent),
-        expertMaxDailySlots: Number(policy.expertMaxDailySlots),
-        expertMinWithdrawalVnd: Number(policy.expertMinWithdrawalVnd),
-        expertLateCancelHours: Number(policy.expertLateCancelHours),
-        expertLateCancelPenaltyVnd: Number(policy.expertLateCancelPenaltyVnd),
-        disputeWindowHours: Number(policy.disputeWindowHours),
-        disputeExpertReplyHours: Number(policy.disputeExpertReplyHours),
-      }
       const updated = await expertService.updatePlatformPolicy(payload)
       setUpdatedAt(updated?.updatedAt)
       showNotice('success', 'Đã lưu chính sách', 'Các thông số vận hành sàn đã được cập nhật.')
@@ -4131,10 +4126,10 @@ function PlatformPolicyTab() {
             </p>
           </div>
           <div className="flex items-center gap-2 shrink-0">
-            <Button type="button" variant="outline" size="sm" onClick={fetchPolicy}>
+            <Button type="button" variant="outline" size="sm" disabled={saving} onClick={fetchPolicy}>
               Tải lại
             </Button>
-            <Button type="submit" size="sm" disabled={saving}>
+            <Button type="submit" size="sm" disabled={saving || !loaded}>
               {saving ? 'Đang lưu...' : 'Lưu chính sách'}
             </Button>
           </div>
@@ -4152,24 +4147,31 @@ function PlatformPolicyTab() {
           </CardHeader>
           <CardContent className="pt-4 grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <div className="flex flex-col gap-1">
-              <Label>Tỷ lệ phí dịch vụ sàn (%)</Label>
+              <Label htmlFor="platformCommissionRatePercent">Tỷ lệ phí dịch vụ sàn (%)</Label>
               <Input
+                id="platformCommissionRatePercent"
                 type="number"
+                required
+                disabled={!loaded || saving}
                 min={0}
                 max={100}
-                step={0.5}
-                value={policy.platformCommissionRatePercent}
+                step="any"
+                value={policy.platformCommissionRatePercent ?? ''}
                 onChange={(e) => handleChange('platformCommissionRatePercent', e.target.value)}
               />
             </div>
 
             <div className="flex flex-col gap-1">
-              <Label>Mức rút tối thiểu chuyên gia (VNĐ)</Label>
+              <Label htmlFor="expertMinWithdrawalVnd">Mức rút tối thiểu chuyên gia (VNĐ)</Label>
               <Input
+                id="expertMinWithdrawalVnd"
                 type="number"
-                step={50000}
-                min={50000}
-                value={policy.expertMinWithdrawalVnd}
+                required
+                disabled={!loaded || saving}
+                min={0}
+                max={1000000000}
+                step="any"
+                value={policy.expertMinWithdrawalVnd ?? ''}
                 onChange={(e) => handleChange('expertMinWithdrawalVnd', e.target.value)}
               />
             </div>
@@ -4186,45 +4188,57 @@ function PlatformPolicyTab() {
           </CardHeader>
           <CardContent className="pt-4 grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <div className="flex flex-col gap-1">
-              <Label>Thời gian giữ chỗ thanh toán (phút)</Label>
+              <Label htmlFor="bookingSlotHoldMinutes">Thời gian giữ chỗ thanh toán (phút)</Label>
               <Input
+                id="bookingSlotHoldMinutes"
                 type="number"
+                required
+                disabled={!loaded || saving}
                 min={1}
-                max={60}
-                value={policy.bookingSlotHoldMinutes}
+                max={1440}
+                value={policy.bookingSlotHoldMinutes ?? ''}
                 onChange={(e) => handleChange('bookingSlotHoldMinutes', e.target.value)}
               />
             </div>
 
             <div className="flex flex-col gap-1">
-              <Label>Thời hạn chuyên gia xác nhận (giờ)</Label>
+              <Label htmlFor="expertConfirmTimeoutHours">Thời hạn chuyên gia xác nhận (giờ)</Label>
               <Input
+                id="expertConfirmTimeoutHours"
                 type="number"
+                required
+                disabled={!loaded || saving}
                 min={1}
-                max={48}
-                value={policy.expertConfirmTimeoutHours}
+                max={168}
+                value={policy.expertConfirmTimeoutHours ?? ''}
                 onChange={(e) => handleChange('expertConfirmTimeoutHours', e.target.value)}
               />
             </div>
 
             <div className="flex flex-col gap-1">
-              <Label>Đặt trước giờ hẹn tối thiểu (giờ)</Label>
+              <Label htmlFor="bookingMinLeadTimeHours">Đặt trước giờ hẹn tối thiểu (giờ)</Label>
               <Input
+                id="bookingMinLeadTimeHours"
                 type="number"
-                min={1}
-                max={72}
-                value={policy.bookingMinLeadTimeHours}
+                required
+                disabled={!loaded || saving}
+                min={0}
+                max={720}
+                value={policy.bookingMinLeadTimeHours ?? ''}
                 onChange={(e) => handleChange('bookingMinLeadTimeHours', e.target.value)}
               />
             </div>
 
             <div className="flex flex-col gap-1">
-              <Label>Số ca tối đa trong ngày / chuyên gia</Label>
+              <Label htmlFor="expertMaxDailySlots">Số ca tối đa trong ngày / chuyên gia</Label>
               <Input
+                id="expertMaxDailySlots"
                 type="number"
+                required
+                disabled={!loaded || saving}
                 min={1}
-                max={24}
-                value={policy.expertMaxDailySlots}
+                max={50}
+                value={policy.expertMaxDailySlots ?? ''}
                 onChange={(e) => handleChange('expertMaxDailySlots', e.target.value)}
               />
             </div>
@@ -4241,56 +4255,71 @@ function PlatformPolicyTab() {
           </CardHeader>
           <CardContent className="pt-4 grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <div className="flex flex-col gap-1">
-              <Label>Mở phòng trước giờ hẹn (phút)</Label>
+              <Label htmlFor="sessionOpenBeforeMinutes">Mở phòng trước giờ hẹn (phút)</Label>
               <Input
+                id="sessionOpenBeforeMinutes"
                 type="number"
+                required
+                disabled={!loaded || saving}
                 min={0}
-                max={120}
-                value={policy.sessionOpenBeforeMinutes}
+                max={2147483647}
+                value={policy.sessionOpenBeforeMinutes ?? ''}
                 onChange={(e) => handleChange('sessionOpenBeforeMinutes', e.target.value)}
               />
             </div>
 
             <div className="flex flex-col gap-1">
-              <Label>Thời gian chờ vắng mặt tối đa (phút)</Label>
+              <Label htmlFor="sessionNoShowMinutes">Thời gian chờ vắng mặt tối đa (phút)</Label>
               <Input
+                id="sessionNoShowMinutes"
                 type="number"
-                min={5}
-                max={60}
-                value={policy.sessionNoShowMinutes}
+                required
+                disabled={!loaded || saving}
+                min={1}
+                max={120}
+                value={policy.sessionNoShowMinutes ?? ''}
                 onChange={(e) => handleChange('sessionNoShowMinutes', e.target.value)}
               />
             </div>
 
             <div className="flex flex-col gap-1">
-              <Label>Thời hạn gửi khiếu nại sau ca (giờ)</Label>
+              <Label htmlFor="disputeWindowHours">Thời hạn gửi khiếu nại sau ca (giờ)</Label>
               <Input
+                id="disputeWindowHours"
                 type="number"
+                required
+                disabled={!loaded || saving}
                 min={1}
-                max={168}
-                value={policy.disputeWindowHours}
+                max={720}
+                value={policy.disputeWindowHours ?? ''}
                 onChange={(e) => handleChange('disputeWindowHours', e.target.value)}
               />
             </div>
 
             <div className="flex flex-col gap-1">
-              <Label>Thời hạn chuyên gia giải trình (giờ)</Label>
+              <Label htmlFor="disputeExpertReplyHours">Thời hạn chuyên gia giải trình (giờ)</Label>
               <Input
+                id="disputeExpertReplyHours"
                 type="number"
+                required
+                disabled={!loaded || saving}
                 min={1}
-                max={168}
-                value={policy.disputeExpertReplyHours}
+                max={720}
+                value={policy.disputeExpertReplyHours ?? ''}
                 onChange={(e) => handleChange('disputeExpertReplyHours', e.target.value)}
               />
             </div>
 
             <div className="sm:col-span-2 flex flex-col gap-1">
-              <Label>Thời hạn khách hàng gửi đánh giá (ngày)</Label>
+              <Label htmlFor="ratingWindowDays">Thời hạn khách hàng gửi đánh giá (ngày)</Label>
               <Input
+                id="ratingWindowDays"
                 type="number"
+                required
+                disabled={!loaded || saving}
                 min={1}
-                max={30}
-                value={policy.ratingWindowDays}
+                max={365}
+                value={policy.ratingWindowDays ?? ''}
                 onChange={(e) => handleChange('ratingWindowDays', e.target.value)}
               />
             </div>
@@ -4307,67 +4336,87 @@ function PlatformPolicyTab() {
           </CardHeader>
           <CardContent className="pt-4 grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <div className="flex flex-col gap-1">
-              <Label>Thời gian chờ đối soát sau ca (giờ)</Label>
+              <Label htmlFor="escrowCooldownHours">Thời gian chờ đối soát sau ca (giờ)</Label>
               <Input
+                id="escrowCooldownHours"
                 type="number"
+                required
+                disabled={!loaded || saving}
                 min={0}
-                max={168}
-                value={policy.escrowCooldownHours}
+                max={720}
+                value={policy.escrowCooldownHours ?? ''}
                 onChange={(e) => handleChange('escrowCooldownHours', e.target.value)}
               />
             </div>
 
             <div className="flex flex-col gap-1">
-              <Label>Khách hủy hoàn 100% trước (giờ)</Label>
+              <Label htmlFor="cancelFullRefundHours">Khách hủy hoàn 100% trước (giờ)</Label>
               <Input
+                id="cancelFullRefundHours"
                 type="number"
-                min={1}
-                max={168}
-                value={policy.cancelFullRefundHours}
+                required
+                disabled={!loaded || saving}
+                min={0}
+                max={720}
+                value={policy.cancelFullRefundHours ?? ''}
                 onChange={(e) => handleChange('cancelFullRefundHours', e.target.value)}
               />
             </div>
 
             <div className="flex flex-col gap-1">
-              <Label>Khách hủy hoàn một phần trước (giờ)</Label>
+              <Label htmlFor="cancelPartialRefundHours">Khách hủy hoàn một phần trước (giờ)</Label>
               <Input
+                id="cancelPartialRefundHours"
                 type="number"
-                min={1}
-                max={168}
-                value={policy.cancelPartialRefundHours}
+                required
+                disabled={!loaded || saving}
+                min={0}
+                max={720}
+                value={policy.cancelPartialRefundHours ?? ''}
                 onChange={(e) => handleChange('cancelPartialRefundHours', e.target.value)}
               />
             </div>
 
             <div className="flex flex-col gap-1">
-              <Label>Tỷ lệ hoàn tiền một phần (%)</Label>
+              <Label htmlFor="cancelPartialRefundPercent">Tỷ lệ hoàn tiền một phần (%)</Label>
               <Input
+                id="cancelPartialRefundPercent"
                 type="number"
+                required
+                disabled={!loaded || saving}
                 min={0}
                 max={100}
-                value={policy.cancelPartialRefundPercent}
+                step="any"
+                value={policy.cancelPartialRefundPercent ?? ''}
                 onChange={(e) => handleChange('cancelPartialRefundPercent', e.target.value)}
               />
             </div>
 
             <div className="flex flex-col gap-1">
-              <Label>Mốc tính chuyên gia hủy muộn (giờ)</Label>
+              <Label htmlFor="expertLateCancelHours">Mốc tính chuyên gia hủy muộn (giờ)</Label>
               <Input
+                id="expertLateCancelHours"
                 type="number"
-                min={1}
-                max={48}
-                value={policy.expertLateCancelHours}
+                required
+                disabled={!loaded || saving}
+                min={0}
+                max={720}
+                value={policy.expertLateCancelHours ?? ''}
                 onChange={(e) => handleChange('expertLateCancelHours', e.target.value)}
               />
             </div>
 
             <div className="flex flex-col gap-1">
-              <Label>Mức phạt chuyên gia hủy muộn (VNĐ)</Label>
+              <Label htmlFor="expertLateCancelPenaltyVnd">Mức phạt chuyên gia hủy muộn (VNĐ)</Label>
               <Input
+                id="expertLateCancelPenaltyVnd"
                 type="number"
-                step={20000}
+                required
+                disabled={!loaded || saving}
                 min={0}
-                value={policy.expertLateCancelPenaltyVnd}
+                max={100000000}
+                step="any"
+                value={policy.expertLateCancelPenaltyVnd ?? ''}
                 onChange={(e) => handleChange('expertLateCancelPenaltyVnd', e.target.value)}
               />
             </div>

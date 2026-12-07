@@ -51,6 +51,7 @@ export function AdminDependentCatalogPage() {
   const [loadError, setLoadError] = useState('')
   const [reloadTick, setReloadTick] = useState(0)
   const [pendingOnly, setPendingOnly] = useState(false)
+  const [search, setSearch] = useState({ relationships: '', groups: '' })
 
   const [relModal, setRelModal] = useState(null) // { mode, item }
   const [groupModal, setGroupModal] = useState(null) // { mode: 'create'|'edit'|'activate', item }
@@ -94,7 +95,15 @@ export function AdminDependentCatalogPage() {
   }, [reloadTick])
 
   const pendingGroups = useMemo(() => filterPendingGroups(groups), [groups])
-  const visibleGroups = pendingOnly ? pendingGroups : groups
+  const query = search[tab].trim().toLocaleLowerCase('vi')
+  const matchesSearch = (...values) => !query || values.some((value) => value?.toLocaleLowerCase('vi').includes(query))
+  const visibleRelationships = relationships.filter((item) => matchesSearch(item.code, item.name))
+  const visibleGroups = (pendingOnly ? pendingGroups : groups).filter((item) => matchesSearch(
+    item.code,
+    item.name || formatVietnameseDependentGroup(item.code, groups),
+    item.relationshipCode,
+    formatVietnameseRelationship(item.relationshipCode, relationships)
+  ))
 
   // Lỗi được hiển thị bằng thông báo BE (GROUP_HAS_ACTIVE_RULES, DUPLICATE_GROUP, RELATIONSHIP_REQUIRED...)
   const run = async (call, successMessage, onDone) => {
@@ -224,6 +233,15 @@ export function AdminDependentCatalogPage() {
         </div>
       )}
 
+      <input
+        type="search"
+        aria-label={tab === 'relationships' ? 'Tìm quan hệ' : 'Tìm nhóm'}
+        placeholder={tab === 'relationships' ? 'Tìm theo mã hoặc tên quan hệ' : 'Tìm theo mã, tên nhóm hoặc quan hệ'}
+        value={search[tab]}
+        onChange={(e) => setSearch((previous) => ({ ...previous, [tab]: e.target.value }))}
+        className="w-full sm:max-w-sm rounded-lg border border-outline-variant/40 bg-surface-container-lowest px-3 py-2 text-sm"
+      />
+
       {tab === 'groups' && (
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="inline-flex rounded-lg border border-outline-variant/40 p-0.5 bg-surface-container-low">
@@ -264,7 +282,7 @@ export function AdminDependentCatalogPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-surface-container-high/40">
-                {relationships.map((r) => (
+                {visibleRelationships.map((r) => (
                   <tr key={r.code} className="hover:bg-surface-container-low/60 transition-colors">
                     <td className={`${tdCls} font-semibold text-on-surface`}>
                       {r.name || formatVietnameseRelationship(r.code, relationships)}
@@ -289,10 +307,10 @@ export function AdminDependentCatalogPage() {
                   </tr>
                 ))}
                 {isLoading && relationships.length === 0 && <TableLoadingRow colSpan={4} title="Đang tải danh mục quan hệ..." />}
-                {!isLoading && relationships.length === 0 && (
+                {!isLoading && visibleRelationships.length === 0 && (
                   <tr>
                     <td colSpan={4} className="py-12 text-center text-on-surface-variant text-xs">
-                      Chưa có quan hệ người phụ thuộc nào.
+                      {query ? 'Không tìm thấy quan hệ phù hợp.' : 'Chưa có quan hệ người phụ thuộc nào.'}
                     </td>
                   </tr>
                 )}
@@ -373,7 +391,7 @@ export function AdminDependentCatalogPage() {
                 {!isLoading && visibleGroups.length === 0 && (
                   <tr>
                     <td colSpan={7} className="py-12 text-center text-on-surface-variant text-xs">
-                      {pendingOnly ? 'Không có nhóm nào đang chờ duyệt.' : 'Chưa có nhóm người phụ thuộc nào.'}
+                      {query ? 'Không tìm thấy nhóm phù hợp.' : pendingOnly ? 'Không có nhóm nào đang chờ duyệt.' : 'Chưa có nhóm người phụ thuộc nào.'}
                     </td>
                   </tr>
                 )}
