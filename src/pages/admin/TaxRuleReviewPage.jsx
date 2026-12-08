@@ -1,7 +1,6 @@
 import { useState, useEffect, useMemo, useRef } from 'react'
 import { useSearchParams, useParams } from 'react-router-dom'
 import { taxRuleService } from '@/services/taxRuleService'
-import { useAuth } from '@/hooks/useAuth'
 import { useDebounce } from '@/hooks/useDebounce'
 import { SectionLoading } from '@/components/ui/loading'
 import { TablePagination, useClientPagination } from '@/components/ui/table-pagination'
@@ -113,7 +112,6 @@ export function TaxRuleReviewPage({
   onApproveSuccess,
   onDataLoaded,
 }) {
-  const { user } = useAuth()
   const [searchParams, setSearchParams] = useSearchParams()
   const { id: paramId } = useParams()
 
@@ -1061,8 +1059,7 @@ export function TaxRuleReviewPage({
 
     setIsApproving(true)
     try {
-      const adminId = user?.userId || user?.id || null
-      const response = await taxRuleService.approveRuleSet(ruleSetId, adminId)
+      const response = await taxRuleService.approveRuleSet(ruleSetId)
       setIsApproved(true)
       setShowApproveModal(false)
 

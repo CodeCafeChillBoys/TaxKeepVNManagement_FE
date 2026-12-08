@@ -22,9 +22,12 @@ test.beforeEach(async ({ page, baseURL }) => {
 
 for (const hasTaskId of [true, false]) {
   test(`uploads a PDF through the versioned Gateway route and ${hasTaskId ? 'accepts a task ID' : 'reports a missing task ID'}`, async ({ page }) => {
-    await page.route('**/hubs/tax-ai/negotiate**', (route) => route.fulfill({ status: 503, json: {} }))
-    await page.route('**/ai/api/url-rules?**', (route) => {
-      expect(new URL(route.request().url()).searchParams.get('active_only')).toBe('true')
+    await page.route('**/hubs/tax-ai/negotiate**', (route) => {
+      expect(new URL(route.request().url()).origin).toBe(new URL(page.url()).origin)
+      return route.fulfill({ status: 503, json: {} })
+    })
+    await page.route('**/api/v1/admin/url-rules?**', (route) => {
+      expect(new URL(route.request().url()).searchParams.get('activeOnly')).toBe('true')
       return route.fulfill({ json: [{ id: 'source', domain: 'example.gov.vn', isActive: true }] })
     })
     await page.route('**/api/v1/admin/tax-rules/upload', (route) => route.fulfill({
@@ -45,6 +48,7 @@ for (const hasTaskId of [true, false]) {
     )
     await page.getByRole('button', { name: /Tải lên & Bóc tách bằng AI/ }).click()
     const request = await upload
+    expect(new URL(request.url()).origin).toBe(new URL(page.url()).origin)
     expect(request.headers()['content-type']).toMatch(/^multipart\/form-data; boundary=/i)
     expect(request.postData()).toContain('name="File"; filename="tax-rule.pdf"')
     expect(request.postData()).toContain('name="TaxYear"\r\n\r\n2026')
@@ -82,7 +86,7 @@ test('hides soft-deleted sources after reload while preserving paused sources an
     { id: 'stale', name: 'Nguồn đã bị xóa', domain: 'stale.example', isActive: true },
   ]
   const deleted = new Set()
-  await page.route('**/ai/api/url-rules**', async (route) => {
+  await page.route('**/api/v1/admin/url-rules**', async (route) => {
     const suffix = new URL(route.request().url()).pathname.split('/').at(-1)
     if (suffix === 'url-rules') return route.fulfill({ json: rules })
     if (deleted.has(suffix)) return route.fulfill({ status: 404, json: { detail: 'Không tìm thấy quy tắc URL.' } })
@@ -135,7 +139,7 @@ test('creates a specialization with the required code', async ({ page }) => {
   await expect(page.getByRole('row', { name: /Tư vấn hồ sơ thuế/ })).toBeVisible()
 })
 
-test('blocks blank policy values while allowing an explicit zero', async ({ page }) => {
+test('blocks blank policy values and saves room opening minutes without a frontend cap', async ({ page }) => {
   const policy = {
     bookingSlotHoldMinutes: 10, bookingMinLeadTimeHours: 4, expertConfirmTimeoutHours: 2,
     platformCommissionRatePercent: 20, sessionOpenBeforeMinutes: 10, sessionNoShowMinutes: 15,
@@ -157,9 +161,12 @@ test('blocks blank policy values while allowing an explicit zero', async ({ page
   expect(await commission.evaluate((input) => input.validity.valueMissing)).toBe(true)
   expect(saves).toHaveLength(0)
   await commission.fill('0')
+  const roomOpening = page.getByLabel('Mở phòng trước giờ hẹn (phút)')
+  expect(await roomOpening.getAttribute('max')).toBeNull()
+  await roomOpening.fill('180')
   await page.getByRole('button', { name: 'Lưu chính sách' }).click()
   await expect(page.getByText('Đã lưu chính sách', { exact: true })).toBeVisible()
-  expect(saves).toEqual([{ ...policy, platformCommissionRatePercent: 0 }])
+  expect(saves).toEqual([{ ...policy, platformCommissionRatePercent: 0, sessionOpenBeforeMinutes: 180 }])
 })
 
 test('round-trips the certificate issuing authority without dropping AI keywords', async ({ page }) => {

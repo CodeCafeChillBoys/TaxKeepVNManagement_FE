@@ -1,40 +1,6 @@
-import axios from 'axios'
-import { MANAGEMENT_API_URL } from './apiClient'
+import { apiClient } from './apiClient'
 
-const api = axios.create({
-  baseURL: MANAGEMENT_API_URL,
-  timeout: 90000, // 90s cho xử lý PDF và Gemini 2.5 Flash
-})
-
-// Request Interceptor: Tự động đính kèm JWT Bearer Token nếu có
-api.interceptors.request.use(
-  (config) => {
-    const token =
-      localStorage.getItem('taxkeep_token') ||
-      sessionStorage.getItem('taxkeep_token')
-
-    if (token) {
-      config.headers.Authorization = `Bearer ${token}`
-    }
-
-    if (config.data && (typeof FormData !== 'undefined' && config.data instanceof FormData)) {
-      if (config.headers) {
-        if (typeof config.headers.delete === 'function') {
-          config.headers.delete('Content-Type')
-          config.headers.delete('content-type')
-        }
-        delete config.headers['Content-Type']
-        delete config.headers['content-type']
-        config.headers['Content-Type'] = undefined
-      }
-    }
-
-    return config
-  },
-  (error) => {
-    return Promise.reject(error)
-  }
-)
+const TAX_ADMIN_RULES_PATH = '/api/v1/admin/tax-rules'
 
 /**
  * Phân tích và chuẩn hóa lỗi trả về từ Backend AI Service
@@ -205,50 +171,21 @@ export function getStoredAdminId() {
   return null
 }
 
+const requestTaxRules = async (method, url, data) => {
+  try {
+    return await apiClient({ method, url, data, timeout: 90000 })
+  } catch (error) {
+    throw parseApiError(error)
+  }
+}
+
 export const taxRuleService = {
-  /**
-   * Upload tệp PDF và kích hoạt bóc tách AI
-   * @param {File} file - Tệp PDF
-   * @param {number|string} taxYear - Năm tính thuế
-   * @param {string} [name] - Tên văn bản quy phạm
-   * @param {string} [sourceUrl] - Đường dẫn nguồn văn bản
-   * @param {string} [adminId] - UUID định danh Admin khởi tạo
-   */
-  uploadDocument: async (file, taxYear, name, sourceUrl, adminId = null) => {
-    const formData = new FormData()
-    formData.append('file', file)
-    formData.append('taxYear', String(taxYear))
-    if (name?.trim()) formData.append('name', name.trim())
-    if (sourceUrl?.trim()) formData.append('sourceUrl', sourceUrl.trim())
-
-    const resolvedAdminId = adminId || getStoredAdminId()
-    if (resolvedAdminId) {
-      formData.append('adminId', String(resolvedAdminId).trim())
-    }
-
-    try {
-      const response = await api.post('/api/tax-rules/documents/upload', formData, {
-        headers: {
-          'Content-Type': undefined,
-        },
-      })
-      return response.data
-    } catch (error) {
-      throw parseApiError(error)
-    }
-  },
-
   /**
    * Lấy danh sách tất cả các bộ quy tắc thuế đã lưu trong CSDL
    * @returns {Promise<Array>}
    */
   getAllRuleSets: async () => {
-    try {
-      const response = await api.get('/api/tax-rules')
-      return response.data
-    } catch (error) {
-      throw parseApiError(error)
-    }
+    return requestTaxRules('GET', TAX_ADMIN_RULES_PATH)
   },
 
   /**
@@ -257,12 +194,7 @@ export const taxRuleService = {
    * @returns {Promise<Object>}
    */
   getRuleSetByYear: async (taxYear) => {
-    try {
-      const response = await api.get(`/api/tax-rules/year/${taxYear}`)
-      return response.data
-    } catch (error) {
-      throw parseApiError(error)
-    }
+    return requestTaxRules('GET', `${TAX_ADMIN_RULES_PATH}/year/${encodeURIComponent(taxYear)}`)
   },
 
   /**
@@ -271,12 +203,7 @@ export const taxRuleService = {
    * @returns {Promise<Object>}
    */
   getRuleSetDetail: async (ruleSetId) => {
-    try {
-      const response = await api.get(`/api/tax-rules/${ruleSetId}`)
-      return response.data
-    } catch (error) {
-      throw parseApiError(error)
-    }
+    return requestTaxRules('GET', `${TAX_ADMIN_RULES_PATH}/${encodeURIComponent(ruleSetId)}`)
   },
 
   /**
@@ -286,36 +213,15 @@ export const taxRuleService = {
    * @returns {Promise<Object>}
    */
   updateRuleSet: async (ruleSetId, payload) => {
-    try {
-      const response = await api.put(`/api/tax-rules/${ruleSetId}`, payload)
-      return response.data
-    } catch (error) {
-      throw parseApiError(error)
-    }
+    return requestTaxRules('PUT', `${TAX_ADMIN_RULES_PATH}/${encodeURIComponent(ruleSetId)}`, payload)
   },
 
   /**
    * Phê duyệt TaxRuleSet sang Active
    * @param {string} ruleSetId - UUID của bộ quy tắc thuế
-   * @param {string} [adminId] - UUID của Quản trị viên phê duyệt
    */
-  approveRuleSet: async (ruleSetId, adminId = null) => {
-    const resolvedAdminId = adminId || getStoredAdminId()
-    const payload = resolvedAdminId ? { adminId: resolvedAdminId } : {}
-    try {
-      const response = await api.post(`/api/tax-rules/${ruleSetId}/approve`, payload)
-      return response.data
-    } catch (error) {
-      if (error.response?.status === 404 || !error.response) {
-        try {
-          const fallbackRes = await api.post(`/api/admin/tax-rules/${ruleSetId}/approve`, payload)
-          return fallbackRes.data
-        } catch {
-          // Bỏ qua fallback lỗi, tiếp tục ném lỗi gốc
-        }
-      }
-      throw parseApiError(error)
-    }
+  approveRuleSet: async (ruleSetId) => {
+    return requestTaxRules('POST', `${TAX_ADMIN_RULES_PATH}/${encodeURIComponent(ruleSetId)}/approve`)
   },
 
   /**
@@ -325,12 +231,7 @@ export const taxRuleService = {
    * @param {Object} payload - DependentRuleCreateRequest
    */
   createDependentRule: async (ruleId, payload) => {
-    try {
-      const response = await api.post(`/api/tax-rules/${ruleId}/dependent-rules`, payload)
-      return response.data
-    } catch (error) {
-      throw parseApiError(error)
-    }
+    return requestTaxRules('POST', `/api/tax-rules/${ruleId}/dependent-rules`, payload)
   },
 
   /**
@@ -340,12 +241,7 @@ export const taxRuleService = {
    * @param {Object} payload - DependentRuleUpdateRequest
    */
   updateDependentRule: async (dependentRuleId, payload) => {
-    try {
-      const response = await api.put(`/api/tax-rules/dependent-rules/${dependentRuleId}`, payload)
-      return response.data
-    } catch (error) {
-      throw parseApiError(error)
-    }
+    return requestTaxRules('PUT', `/api/tax-rules/dependent-rules/${dependentRuleId}`, payload)
   },
 
   /**
@@ -354,12 +250,7 @@ export const taxRuleService = {
    * @param {string} dependentRuleId - UUID của DependentRule
    */
   deleteDependentRule: async (dependentRuleId) => {
-    try {
-      const response = await api.delete(`/api/tax-rules/dependent-rules/${dependentRuleId}`)
-      return response.data
-    } catch (error) {
-      throw parseApiError(error)
-    }
+    return requestTaxRules('DELETE', `/api/tax-rules/dependent-rules/${dependentRuleId}`)
   },
 
   /**
@@ -369,15 +260,7 @@ export const taxRuleService = {
    * @param {Object} payload - RequiredDocumentCreateRequest
    */
   addDependentRuleDocument: async (dependentRuleId, payload) => {
-    try {
-      const response = await api.post(
-        `/api/tax-rules/dependent-rules/${dependentRuleId}/documents`,
-        payload
-      )
-      return response.data
-    } catch (error) {
-      throw parseApiError(error)
-    }
+    return requestTaxRules('POST', `/api/tax-rules/dependent-rules/${dependentRuleId}/documents`, payload)
   },
 
   /**
@@ -387,15 +270,7 @@ export const taxRuleService = {
    * @param {Object} payload - RequiredDocumentUpdateRequest
    */
   updateDependentRuleDocument: async (documentId, payload) => {
-    try {
-      const response = await api.put(
-        `/api/tax-rules/dependent-rules/documents/${documentId}`,
-        payload
-      )
-      return response.data
-    } catch (error) {
-      throw parseApiError(error)
-    }
+    return requestTaxRules('PUT', `/api/tax-rules/dependent-rules/documents/${documentId}`, payload)
   },
 
   /**
@@ -404,11 +279,6 @@ export const taxRuleService = {
    * @param {string} documentId - UUID của DependentRuleDocument
    */
   deleteDependentRuleDocument: async (documentId) => {
-    try {
-      const response = await api.delete(`/api/tax-rules/dependent-rules/documents/${documentId}`)
-      return response.data
-    } catch (error) {
-      throw parseApiError(error)
-    }
+    return requestTaxRules('DELETE', `/api/tax-rules/dependent-rules/documents/${documentId}`)
   },
 }

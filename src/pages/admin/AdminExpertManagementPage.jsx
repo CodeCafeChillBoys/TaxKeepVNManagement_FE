@@ -4262,7 +4262,6 @@ function PlatformPolicyTab() {
                 required
                 disabled={!loaded || saving}
                 min={0}
-                max={2147483647}
                 value={policy.sessionOpenBeforeMinutes ?? ''}
                 onChange={(e) => handleChange('sessionOpenBeforeMinutes', e.target.value)}
               />

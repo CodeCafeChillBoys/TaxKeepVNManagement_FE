@@ -1,15 +1,17 @@
 import { apiClient } from './apiClient'
 
+export const PROFILE_API_PATH = '/api/v1/profile'
+
 /**
  * Service thao tác với Hồ sơ cá nhân (Profile)
- * Routing qua ApiGateway: http://localhost:5000/api/profile
+ * Gateway chuyển /api/v1/profile tới ProfileController.
  */
 export const profileService = {
   /**
    * Lấy thông tin hồ sơ cá nhân người dùng đang đăng nhập
    */
   getProfile: async () => {
-    const res = await apiClient.get('/api/profile')
+    const res = await apiClient.get(PROFILE_API_PATH)
     return res?.data || res
   },
 
@@ -35,7 +37,7 @@ export const profileService = {
           : null,
     }
 
-    const res = await apiClient.put('/api/profile', payload)
+    const res = await apiClient.put(PROFILE_API_PATH, payload)
     return res?.data || res
   },
 }

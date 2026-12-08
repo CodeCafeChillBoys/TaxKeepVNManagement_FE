@@ -1,63 +1,7 @@
 import axios from 'axios'
 import { pickApiErrorMessage } from '@/utils/apiErrorCatalog'
 
-const getManagementApiUrl = () => {
-  const envUrl = (
-    import.meta.env.VITE_API_GATEWAY_URL ||
-    import.meta.env.VITE_MANAGEMENT_API_URL ||
-    import.meta.env.VITE_API_BASE_URL ||
-    ''
-  ).trim();
-
-  // Khi web chạy trên HTTPS (vd: Vercel):
-  // Trình duyệt chặn 100% các request HTTP (Mixed Content).
-  // Do đó, nếu envUrl là HTTP (không có SSL https://), client BẮT BUỘC phải dùng ''
-  // để gọi cùng origin và chuyển tiếp an toàn qua Vercel Reverse Proxy Rewrites.
-  if (typeof window !== 'undefined' && window.location?.protocol === 'https:') {
-    if (!envUrl.startsWith('https://')) {
-      return '';
-    }
-  }
-
-  // Hỗ trợ đường dẫn tương đối (vd: /api khi dùng Reverse Proxy / Rewrites trên Vercel)
-  if (envUrl.startsWith('/')) {
-    return envUrl.replace(/\/+$/, '');
-  }
-
-  const isLocalEnvUrl =
-    !envUrl ||
-    envUrl.includes('://localhost') ||
-    envUrl.includes('://127.0.0.1');
-
-  if (!isLocalEnvUrl) {
-    return envUrl.replace(/\/+$/, '');
-  }
-
-  if (typeof window !== 'undefined' && window.location?.hostname) {
-    const host = window.location.hostname;
-    // Khi deploy trên cloud như Vercel (không phải localhost hoặc IP nội bộ LAN)
-    const isCloudHost =
-      host.endsWith('.vercel.app') ||
-      (!host.includes('localhost') && !/^(\d{1,3}\.){3}\d{1,3}$/.test(host));
-
-    if (isCloudHost) {
-      return '';
-    }
-
-    if (host !== 'localhost' && host !== '127.0.0.1') {
-      const portMatch = envUrl?.match(/:(\d+)/);
-      const port = portMatch ? portMatch[1] : '5000';
-      return `${window.location.protocol}//${host}:${port}`;
-    }
-  }
-
-  return (envUrl || 'http://localhost:5000').replace(/\/+$/, '');
-};
-
-export const MANAGEMENT_API_URL = getManagementApiUrl();
-
 export const apiClient = axios.create({
-  baseURL: MANAGEMENT_API_URL,
   timeout: 30000,
   headers: {
     'Content-Type': 'application/json',
@@ -67,6 +11,10 @@ export const apiClient = axios.create({
 // Request Interceptor: Tự động đính kèm JWT Bearer Token
 apiClient.interceptors.request.use(
   (config) => {
+    if (config.baseURL || !/^\/(?:api|ai)\//.test(config.url ?? '')) {
+      throw new Error('API requests must use a relative Gateway path.')
+    }
+
     const token =
       localStorage.getItem('taxkeep_token') ||
       sessionStorage.getItem('taxkeep_token')
