@@ -1,11 +1,6 @@
 import * as signalR from '@microsoft/signalr'
-import { MANAGEMENT_API_URL } from './apiClient'
 
-const GATEWAY_URL =
-  MANAGEMENT_API_URL ||
-  import.meta.env.VITE_API_GATEWAY_URL ||
-  import.meta.env.VITE_MANAGEMENT_API_URL ||
-  'http://localhost:5000'
+const HUB_PATH = '/hubs/tax-ai'
 
 class SignalRService {
   constructor() {
@@ -66,17 +61,8 @@ class SignalRService {
     this.isConnecting = true
 
     try {
-      // Ưu tiên dùng đường dẫn tương đối '/hubs/tax-ai' để tận dụng Vite proxy (tránh hoàn toàn CORS)
-      // hoặc kết nối trực tiếp tới ApiGateway với withCredentials: false
-      const isHttps = typeof window !== 'undefined' && window.location?.protocol === 'https:'
-      const hubUrl =
-        (typeof window !== 'undefined' && window.location?.origin?.includes('5173')) ||
-        (isHttps && !GATEWAY_URL.startsWith('https://'))
-          ? '/hubs/tax-ai'
-          : `${GATEWAY_URL}/hubs/tax-ai`
-
       this.connection = new signalR.HubConnectionBuilder()
-        .withUrl(hubUrl, {
+        .withUrl(HUB_PATH, {
           accessTokenFactory: () => {
             const token =
               localStorage.getItem('taxkeep_token') ||
@@ -105,14 +91,8 @@ class SignalRService {
       await this.connection.start()
       return this.connection
     } catch {
-      // Fallback: trên HTTPS (Vercel) bắt buộc giữ đường dẫn tương đối để tránh lỗi Mixed Content
-      const isHttps = typeof window !== 'undefined' && window.location?.protocol === 'https:'
-      const fallbackUrl =
-        isHttps && !GATEWAY_URL.startsWith('https://')
-          ? '/hubs/tax-ai'
-          : `${GATEWAY_URL}/hubs/tax-ai`
       this.connection = new signalR.HubConnectionBuilder()
-        .withUrl(fallbackUrl, {
+        .withUrl(HUB_PATH, {
           accessTokenFactory: () => {
             return (
               localStorage.getItem('taxkeep_token') ||
@@ -121,11 +101,7 @@ class SignalRService {
             )
           },
           withCredentials: false,
-          transport:
-            isHttps && !GATEWAY_URL.startsWith('https://')
-              ? signalR.HttpTransportType.LongPolling
-              : signalR.HttpTransportType.WebSockets |
-                signalR.HttpTransportType.LongPolling,
+          transport: signalR.HttpTransportType.LongPolling,
         })
         .withAutomaticReconnect([0, 2000, 5000, 10000])
         .configureLogging(signalR.LogLevel.None)

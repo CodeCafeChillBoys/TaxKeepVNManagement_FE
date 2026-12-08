@@ -1,58 +1,6 @@
 import { apiClient } from './apiClient'
-import { getStoredAdminId } from './taxRuleService'
+const BASE = '/api/v1/admin/url-rules'
 
-/**
- * Service quản trị danh mục quy tắc kiểm tra URL (URL Validation Rules)
- * Kết nối theo đúng đặc tả API:
- * - GET    /api/url-rules      : Lấy danh sách các quy tắc kiểm tra URL
- * - POST   /api/url-rules      : Admin thêm tên miền nguồn kiểm tra URL
- * - GET    /api/url-rules/{id} : Xem chi tiết một quy tắc URL
- * - PUT    /api/url-rules/{id} : Admin cập nhật tên miền nguồn kiểm tra URL
- * - DELETE /api/url-rules/{id} : Admin xóa một quy tắc kiểm tra URL
- */
-
-/**
- * Hàm helper thực thi request tới API URL Validation Rules
- * Đảm bảo tương thích qua ApiGateway (route /ai/api/url-rules) và fallback tự động
- */
-const makeRequest = async (method, path, data = null, params = null) => {
-  const directPath = path.startsWith('/') ? path : `/${path}`
-  const aiPrefixPath = directPath.startsWith('/ai') ? directPath : `/ai${directPath}`
-
-  try {
-    const res = await apiClient({
-      method,
-      url: aiPrefixPath,
-      data,
-      params,
-    })
-    if (typeof res === 'string' && res.trim().startsWith('<')) {
-      throw { status: 404 }
-    }
-    return res?.data || res
-  } catch (err) {
-    // Nếu ApiGateway chưa cấu hình prefix /ai hoặc đã map trực tiếp /api/url-rules
-    const status = err.status ?? err.response?.status
-    const detail = (err.data ?? err.response?.data)?.detail
-    if (status === 404 && (!detail || detail === 'Not Found')) {
-      const fallbackRes = await apiClient({
-        method,
-        url: directPath,
-        data,
-        params,
-      })
-      if (typeof fallbackRes === 'string' && fallbackRes.trim().startsWith('<')) {
-        throw err
-      }
-      return fallbackRes?.data || fallbackRes
-    }
-    throw err
-  }
-}
-
-/**
- * Chuẩn hóa đối tượng quy tắc để luôn có đầy đủ cả 2 trường isActive và is_active
- */
 const normalizeRule = (rule) => {
   if (!rule || typeof rule !== 'object') return rule
   const isAct = Boolean(rule.isActive ?? rule.is_active ?? true)
@@ -64,19 +12,19 @@ const normalizeRule = (rule) => {
 }
 
 const getRuleById = async (id) => {
-  const res = await makeRequest('GET', `/api/url-rules/${id}`)
+  const res = await apiClient.get(`${BASE}/${encodeURIComponent(id)}`)
   return normalizeRule(res?.data || res?.value || res)
 }
 
 export const urlRuleService = {
   /**
-   * GET /api/url-rules
+   * GET /api/v1/admin/url-rules
    * Lấy danh sách các quy tắc kiểm tra URL
    * @param {boolean} [activeOnly=false] - Chỉ lấy các quy tắc đang kích hoạt
    * @returns {Promise<Array>}
    */
   getRules: async (activeOnly = false) => {
-    const res = await makeRequest('GET', '/api/url-rules', null, { active_only: activeOnly })
+    const res = await apiClient.get(BASE, { params: { activeOnly } })
     const list = Array.isArray(res) ? res : (res?.data || res?.value || res?.items || [])
     if (!Array.isArray(list)) return []
 
@@ -96,7 +44,7 @@ export const urlRuleService = {
   },
 
   /**
-   * GET /api/url-rules/{id}
+   * GET /api/v1/admin/url-rules/{id}
    * Xem chi tiết một quy tắc URL
    * @param {string} id - Mã định danh quy tắc (UUID)
    * @returns {Promise<Object>}
@@ -104,51 +52,47 @@ export const urlRuleService = {
   getRuleById,
 
   /**
-   * POST /api/url-rules
+   * POST /api/v1/admin/url-rules
    * Admin thêm tên miền nguồn kiểm tra URL
-   * @param {Object} payload - { name, domain, description, is_active / isActive, createdBy }
+   * @param {Object} payload - { name, domain, description, is_active / isActive }
    * @returns {Promise<Object>}
    */
   createRule: async (payload) => {
-    const adminId = getStoredAdminId()
     const body = {
       name: payload.name?.trim(),
       domain: payload.domain?.trim(),
       description: payload.description?.trim() || null,
       isActive: payload.isActive ?? payload.is_active ?? true,
-      createdBy: payload.createdBy || adminId || null,
     }
-    const res = await makeRequest('POST', '/api/url-rules', body)
+    const res = await apiClient.post(BASE, body)
     return normalizeRule(res?.data || res)
   },
 
   /**
-   * PUT /api/url-rules/{id}
+   * PUT /api/v1/admin/url-rules/{id}
    * Admin cập nhật tên miền nguồn kiểm tra URL
    * @param {string} id - Mã định danh quy tắc (UUID)
-   * @param {Object} payload - { name, domain, description, is_active / isActive, updatedBy }
+   * @param {Object} payload - { name, domain, description, is_active / isActive }
    * @returns {Promise<Object>}
    */
   updateRule: async (id, payload) => {
-    const adminId = getStoredAdminId()
     const body = {
       name: payload.name?.trim(),
       domain: payload.domain?.trim(),
       description: payload.description?.trim() || null,
       isActive: payload.isActive ?? payload.is_active ?? true,
-      updatedBy: payload.updatedBy || adminId || null,
     }
-    const res = await makeRequest('PUT', `/api/url-rules/${id}`, body)
+    const res = await apiClient.put(`${BASE}/${encodeURIComponent(id)}`, body)
     return normalizeRule(res?.data || res)
   },
 
   /**
-   * DELETE /api/url-rules/{id}
+   * DELETE /api/v1/admin/url-rules/{id}
    * Admin xóa một quy tắc kiểm tra URL
    * @param {string} id - Mã định danh quy tắc (UUID)
    * @returns {Promise<Object>}
    */
   deleteRule: async (id) => {
-    return makeRequest('DELETE', `/api/url-rules/${id}`)
+    return apiClient.delete(`${BASE}/${encodeURIComponent(id)}`)
   },
 }

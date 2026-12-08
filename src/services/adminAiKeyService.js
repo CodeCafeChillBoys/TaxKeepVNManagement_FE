@@ -2,9 +2,7 @@ import { apiClient } from './apiClient'
 import { pickApiErrorMessage } from '@/utils/apiErrorCatalog'
 import { AI_KEY_STATUS_MAP, AI_PROVIDER_LABELS } from '@/utils/configDataTypeUtils'
 
-const GATEWAY_AI_KEYS_PATH = '/ai/api/ai-keys'
-const ADMIN_AI_KEYS_PATH = '/api/v1/admin/ai-keys'
-const DIRECT_AI_KEYS_PATH = '/api/ai-keys'
+const BASE = '/api/v1/admin/ai-keys'
 const INVALID_KEY = 'API_KEY_INVALID'
 
 function extractNestedDetail(rawDetail) {
@@ -78,61 +76,14 @@ function normalizeKey(item) {
   }
 }
 
-function isHtmlFallbackResponse(res) {
-  return typeof res === 'string' && res.trim().startsWith('<')
-}
-
 function isInvalidKeyError(err) {
   const data = err?.data ?? err?.response?.data
   const detail = extractNestedDetail(data?.detail)
   return (data?.errorCode ?? err?.errorCode) === INVALID_KEY || /\bAPI_KEY_INVALID\b/.test(detail)
 }
 
-function isRouteFallbackError(err) {
-  if (!err || isInvalidKeyError(err)) return false
-  const status = err?.status || err?.response?.status
-  if (!err?.response || status === 404 || status === 502 || status === 504) {
-    return true
-  }
-  if (status === 503) {
-    const detail = String(err?.data?.detail || err?.response?.data?.detail || '')
-    const hasInnerClientError = /BadRequest|UnprocessableEntity|NotFound|400|404|422/i.test(detail)
-    return !hasInnerClientError
-  }
-  return false
-}
-
-async function requestAiKeys(method, suffix = '', data = undefined) {
-  const candidateBases = [GATEWAY_AI_KEYS_PATH, ADMIN_AI_KEYS_PATH, DIRECT_AI_KEYS_PATH]
-  let lastError = null
-
-  for (let i = 0; i < candidateBases.length; i += 1) {
-    const url = `${candidateBases[i]}${suffix}`
-    try {
-      const res = await apiClient({
-        method,
-        url,
-        ...(data !== undefined ? { data } : {}),
-      })
-      if (isHtmlFallbackResponse(res) && i < candidateBases.length - 1) {
-        continue
-      }
-      return res
-    } catch (err) {
-      lastError = err
-      if (isRouteFallbackError(err) && i < candidateBases.length - 1) {
-        continue
-      }
-      throw err
-    }
-  }
-
-  throw lastError
-}
-
 /**
- * Service quản trị danh sách & cấu hình khóa kết nối dịch vụ AI trên hệ thống (Admin)
- * Đồng bộ qua ApiGateway (/ai/api/ai-keys) và AdminAiKeyController (/api/v1/admin/ai-keys)
+ * API Gateway: /api/v1/admin/ai-keys
  */
 export const adminAiKeyService = {
   /**
@@ -141,7 +92,7 @@ export const adminAiKeyService = {
   getAllKeys: async () => {
     const fallbackMsg = 'Không thể tải danh sách khóa kết nối dịch vụ.'
     try {
-      const res = await requestAiKeys('GET')
+      const res = await apiClient.get(BASE)
       const data = unwrap(res, fallbackMsg)
       const list = Array.isArray(data) ? data : (data?.items || [])
       return list.map(normalizeKey)
@@ -165,7 +116,7 @@ export const adminAiKeyService = {
     }
 
     try {
-      const res = await requestAiKeys('POST', '', body)
+      const res = await apiClient.post(BASE, body)
       const created = normalizeKey(unwrap(res, fallbackMsg))
 
       // BE create_key mặc định tạo mới với is_active = true; đồng bộ lại nếu Admin bỏ chọn kích hoạt ngay
@@ -195,7 +146,7 @@ export const adminAiKeyService = {
     }
 
     try {
-      const res = await requestAiKeys('PUT', `/${encodeURIComponent(id)}`, body)
+      const res = await apiClient.put(`${BASE}/${encodeURIComponent(id)}`, body)
       return normalizeKey(unwrap(res, fallbackMsg))
     } catch (err) {
       throw normalizeError(err, fallbackMsg)
@@ -215,7 +166,7 @@ export const adminAiKeyService = {
   deleteKey: async (id) => {
     const fallbackMsg = 'Không thể xóa khóa kết nối dịch vụ.'
     try {
-      const res = await requestAiKeys('DELETE', `/${encodeURIComponent(id)}`)
+      const res = await apiClient.delete(`${BASE}/${encodeURIComponent(id)}`)
       return unwrap(res, fallbackMsg)
     } catch (err) {
       throw normalizeError(err, fallbackMsg)
