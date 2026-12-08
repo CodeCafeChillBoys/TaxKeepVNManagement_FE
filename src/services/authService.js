@@ -1,4 +1,5 @@
 import { apiClient } from './apiClient'
+import { PROFILE_API_PATH } from './profileService'
 
 const TOKEN_KEY = 'taxkeep_token'
 const USER_KEY = 'taxkeep_user'
@@ -181,20 +182,20 @@ export const authService = {
 
   /**
    * Lấy thông tin hồ sơ cá nhân của người dùng đang đăng nhập
-   * Chuẩn Backend: GET /api/profile
+   * Gateway: GET /api/v1/profile
    */
   getProfile: async () => {
-    const response = await apiClient.get('/api/profile')
+    const response = await apiClient.get(PROFILE_API_PATH)
     return response?.data || response
   },
 
   /**
    * Cập nhật hồ sơ cá nhân
-   * Chuẩn Backend: PUT /api/profile
+   * Gateway: PUT /api/v1/profile
    * @param {Object} profileData
    */
   updateProfile: async (profileData) => {
-    const response = await apiClient.put('/api/profile', profileData)
+    const response = await apiClient.put(PROFILE_API_PATH, profileData)
     return response?.data || response
   },
 
