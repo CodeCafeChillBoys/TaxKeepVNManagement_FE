@@ -4,16 +4,16 @@ import { getStoredAdminId } from './taxRuleService'
 /**
  * Service quản trị cấu hình hệ thống & ngưỡng AI OCR (Dynamic System Configs)
  * Kết nối theo đặc tả SPEC_EXPENSE_OCR_AND_SYSTEM_CONFIGS.md:
- * - GET    /api/admin/system-configs                       : Lấy danh sách cấu hình (active_only)
- * - GET    /api/admin/system-configs/{key}                 : Xem chi tiết cấu hình theo key
- * - POST   /api/admin/system-configs                       : Tạo cấu hình / ngưỡng mới
- * - PUT    /api/admin/system-configs/{key}                 : Cập nhật giá trị, kiểu dữ liệu, trạng thái
- * - DELETE /api/admin/system-configs/{key}                 : Xóa mềm cấu hình (Soft Delete)
- * - PATCH  /api/admin/system-configs/{key}/restore         : Khôi phục cấu hình đã xóa mềm
- * - GET    /api/admin/system-configs/threshold/test-resolve : Kiểm tra phân giải ngưỡng 3 tầng cho danh mục
+ * - GET    /api/v1/admin/system-configs                       : Lấy danh sách cấu hình (active_only)
+ * - GET    /api/v1/admin/system-configs/{key}                 : Xem chi tiết cấu hình theo key
+ * - POST   /api/v1/admin/system-configs                       : Tạo cấu hình / ngưỡng mới
+ * - PUT    /api/v1/admin/system-configs/{key}                 : Cập nhật giá trị, kiểu dữ liệu, trạng thái
+ * - DELETE /api/v1/admin/system-configs/{key}                 : Xóa mềm cấu hình (Soft Delete)
+ * - PATCH  /api/v1/admin/system-configs/{key}/restore         : Khôi phục cấu hình đã xóa mềm
+ * - GET    /api/v1/admin/system-configs/threshold/test-resolve : Kiểm tra phân giải ngưỡng 3 tầng cho danh mục
  */
 
-const BASE_PATH = '/api/admin/system-configs'
+const BASE_PATH = '/api/v1/admin/system-configs'
 
 export const systemConfigService = {
   /**

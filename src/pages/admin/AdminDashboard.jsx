@@ -156,7 +156,7 @@ export function AdminDashboard({ onLogout }) {
     }
   }
 
-  // Đồng bộ dữ liệu chi tiết khi TaxRuleReviewPage tải từ API GET /api/tax-rules/{id}
+  // Đồng bộ dữ liệu chi tiết khi TaxRuleReviewPage tải từ API GET /api/v1/admin/tax-rules/{id}
   const handleDataLoaded = useCallback((data) => {
     if (!data) return
     setExtractedData((prev) => (prev === data ? prev : data))

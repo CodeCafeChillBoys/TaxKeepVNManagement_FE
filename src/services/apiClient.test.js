@@ -12,7 +12,7 @@ describe('Gateway API client', () => {
 
   afterEach(() => vi.unstubAllGlobals())
 
-  it.each(['/api/v1/admin/platform-policy', '/ai/openapi.json'])('keeps %s on the same origin', async (url) => {
+  it.each(['/api/v1/admin/platform-policy', '/api/v1/admin/tax-rules'])('keeps %s on the same origin', async (url) => {
     const adapter = vi.fn(async (config) => ({ data: { url: config.url } }))
     await expect(apiClient.get(url, { adapter })).resolves.toEqual({ url })
     const [config] = adapter.mock.calls[0]
