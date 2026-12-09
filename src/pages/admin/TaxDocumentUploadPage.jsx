@@ -16,7 +16,7 @@ export function TaxDocumentUploadPage({ onUploadSuccess, onCancel }) {
   const debouncedSourceUrl = useDebounce(sourceUrl, 350)
   const [selectedFile, setSelectedFile] = useState(null)
 
-  // Danh mục quy tắc kiểm tra URL (tải từ API GET /api/url-rules)
+  // Danh mục quy tắc kiểm tra URL (tải từ API GET /api/v1/admin/url-rules)
   const [urlRules, setUrlRules] = useState([])
 
   // Danh sách văn bản đã tải lên trong phiên làm việc hiện tại (In-Memory State, không dùng bộ nhớ tạm)

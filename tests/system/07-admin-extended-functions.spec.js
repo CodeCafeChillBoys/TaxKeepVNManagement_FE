@@ -51,7 +51,7 @@ test.describe('Module 7: Extended Public Auth Callbacks & Deep Admin Governance 
     skipUnlessAdminConfigured(test)
     const session = await getCachedAdminSession(request)
 
-    const apiRes = await request.get(`${E2E_CONFIG.apiBaseUrl}/ai/api/ai-keys`, {
+    const apiRes = await request.get(`${E2E_CONFIG.apiBaseUrl}/api/v1/admin/ai-keys`, {
       headers: { Authorization: `Bearer ${session.token}` },
     })
     expect(apiRes.status()).toBe(200)
@@ -140,7 +140,7 @@ test.describe('Module 7: Extended Public Auth Callbacks & Deep Admin Governance 
     skipUnlessAdminConfigured(test)
     const session = await getCachedAdminSession(request)
 
-    const cfgRes = await request.get(`${E2E_CONFIG.apiBaseUrl}/api/admin/system-configs`, {
+    const cfgRes = await request.get(`${E2E_CONFIG.apiBaseUrl}/api/v1/admin/system-configs`, {
       headers: { Authorization: `Bearer ${session.token}` },
     })
     expect([200, 404]).toContain(cfgRes.status())
@@ -217,19 +217,19 @@ test.describe('Module 7: Extended Public Auth Callbacks & Deep Admin Governance 
     skipUnlessAdminConfigured(test)
     const session = await getCachedAdminSession(request)
 
-    const uploadRes = await request.post(`${E2E_CONFIG.apiBaseUrl}/api/tax-rules/documents/upload`, {
+    const uploadRes = await request.post(`${E2E_CONFIG.apiBaseUrl}/api/v1/admin/tax-rules/documents/upload`, {
       headers: { Authorization: `Bearer ${session.token}` },
     })
     expect([400, 404, 415, 422]).toContain(uploadRes.status())
   })
 
-  test('ST-ADM-33: Tax Rule Sets & AI Knowledge Rules store readiness check (/api/tax-rules) [FN_AI_EMBED_01]', async ({
+  test('ST-ADM-33: Tax Rule Sets & AI Knowledge Rules store readiness check (/api/v1/admin/tax-rules) [FN_AI_EMBED_01]', async ({
     request,
   }) => {
     skipUnlessAdminConfigured(test)
     const session = await getCachedAdminSession(request)
 
-    const rulesRes = await request.get(`${E2E_CONFIG.apiBaseUrl}/api/tax-rules`, {
+    const rulesRes = await request.get(`${E2E_CONFIG.apiBaseUrl}/api/v1/admin/tax-rules`, {
       headers: { Authorization: `Bearer ${session.token}` },
     })
     expect(rulesRes.status()).toBe(200)
@@ -325,7 +325,7 @@ test.describe('Module 7: Extended Public Auth Callbacks & Deep Admin Governance 
     skipUnlessAdminConfigured(test)
     const session = await getCachedAdminSession(request)
 
-    const keysRes = await request.get(`${E2E_CONFIG.apiBaseUrl}/ai/api/ai-keys`, {
+    const keysRes = await request.get(`${E2E_CONFIG.apiBaseUrl}/api/v1/admin/ai-keys`, {
       headers: { Authorization: `Bearer ${session.token}` },
     })
     expect(keysRes.status()).toBe(200)

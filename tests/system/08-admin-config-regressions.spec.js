@@ -13,7 +13,7 @@ test.beforeEach(async ({ page, baseURL }) => {
   }, appOrigin)
   await page.route('**/*', (route) => {
     const url = new URL(route.request().url())
-    if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/ai/api/')) {
+    if (url.pathname.startsWith('/api/')) {
       return route.fulfill({ json: [] })
     }
     return url.origin === appOrigin ? route.continue() : route.abort()
@@ -65,7 +65,7 @@ for (const hasTaskId of [true, false]) {
 }
 
 test('shows the true threshold count and keeps both add buttons inside a 1280px viewport', async ({ page }) => {
-  await page.route('**/api/admin/system-configs?**', (route) => route.fulfill({ json: [
+  await page.route('**/api/v1/admin/system-configs?**', (route) => route.fulfill({ json: [
     { config_key: 'AI_CONFIDENCE_THRESHOLD', config_value: '0.82', is_active: true, is_deleted: false },
     { config_key: 'THRESHOLD_ARCHIVED', config_value: '0.74', is_active: false, is_deleted: true },
   ] }))

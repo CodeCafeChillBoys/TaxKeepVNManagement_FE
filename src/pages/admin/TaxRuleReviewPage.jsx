@@ -864,8 +864,8 @@ export function TaxRuleReviewPage({
         })
       } else {
         // DEPENDENT_RULE: Gọi đúng endpoint CRUD mới của TaxAIService:
-        // - Thêm mới: POST /api/tax-rules/{ruleId}/dependent-rules (fallback PUT /api/tax-rules/{ruleSetId} nếu chưa có ruleId cha)
-        // - Cập nhật: PUT /api/tax-rules/dependent-rules/{dependentRuleId}
+        // - Thêm mới: POST /api/v1/admin/tax-rules/{ruleId}/dependent-rules (fallback PUT /api/v1/admin/tax-rules/{ruleSetId} nếu chưa có ruleId cha)
+        // - Cập nhật: PUT /api/v1/admin/tax-rules/dependent-rules/{dependentRuleId}
         const condList = form.conditionsText
           ? form.conditionsText.split('\n').map((s) => s.trim()).filter(Boolean)
           : []
@@ -922,7 +922,7 @@ export function TaxRuleReviewPage({
               }
             })
           } else {
-            // Khi bộ luật chưa có tiêu chí NPT nào để lấy ruleId cha, PUT /api/tax-rules/{ruleSetId}
+            // Khi bộ luật chưa có tiêu chí NPT nào để lấy ruleId cha, PUT /api/v1/admin/tax-rules/{ruleSetId}
             // sẽ tự ánh xạ sang TaxRule PIT_DEDUCTION_DEPENDENT và lưu cả dependent_rule_documents
             const res = await taxRuleService.updateRuleSet(ruleSetId, {
               dependentRules: [depPayload],
