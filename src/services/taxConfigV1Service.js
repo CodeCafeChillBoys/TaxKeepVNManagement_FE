@@ -3,7 +3,7 @@ import { apiClient } from './apiClient'
 /**
  * Service cho tham số hệ thống v1 (role admin).
  * Routing qua ApiGateway: /api/v1/system-configs → backend chính.
- * Tách riêng, KHÔNG dùng chung với systemConfigService (bộ /api/admin/system-configs của AI/OCR).
+ * Tách riêng, KHÔNG dùng chung với systemConfigService (bộ /api/v1/admin/system-configs của AI/OCR).
  */
 const BASE = '/api/v1/system-configs'
 

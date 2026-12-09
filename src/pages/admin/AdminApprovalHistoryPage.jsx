@@ -82,7 +82,7 @@ export function AdminApprovalHistoryPage({ initialYear, onNavigateToReview }) {
   const [allRuleSets, setAllRuleSets] = useState([])
   const [isLoadingList, setIsLoadingList] = useState(true)
 
-  // Dữ liệu chi tiết của năm đang chọn từ GET /api/tax-rules/year/{taxYear}
+  // Dữ liệu chi tiết của năm đang chọn từ GET /api/v1/admin/tax-rules/year/{taxYear}
   const [yearDetailData, setYearDetailData] = useState(null)
   const [isLoadingDetail, setIsLoadingDetail] = useState(false)
   const [detailError, setDetailError] = useState(null)
@@ -117,7 +117,7 @@ export function AdminApprovalHistoryPage({ initialYear, onNavigateToReview }) {
     }
   }, [])
 
-  // 2. Tải toàn bộ thông tin quy tắc thuế theo năm tính thuế từ GET /api/tax-rules/year/{taxYear} (đã debounce)
+  // 2. Tải toàn bộ thông tin quy tắc thuế theo năm tính thuế từ GET /api/v1/admin/tax-rules/year/{taxYear} (đã debounce)
   useEffect(() => {
     if (!debouncedSelectedYear || debouncedSelectedYear === 'ALL') {
       setYearDetailData(null)
