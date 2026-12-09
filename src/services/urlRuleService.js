@@ -28,19 +28,10 @@ export const urlRuleService = {
     const list = Array.isArray(res) ? res : (res?.data || res?.value || res?.items || [])
     if (!Array.isArray(list)) return []
 
-    // The list includes soft-deleted rows, while the detail endpoint excludes them.
-    const rules = await Promise.all(list.map(async (item) => {
-      const rule = normalizeRule(item)
-      if (!rule || rule.isDeleted || rule.is_deleted) return null
-      if (rule.isActive) return rule
-      try {
-        return await getRuleById(rule.id)
-      } catch (err) {
-        if ((err.status ?? err.response?.status) === 404) return null
-        throw err
-      }
-    }))
-    return rules.filter(Boolean)
+    // AI đã lọc bản ghi xóa mềm ở danh sách, không cần gọi chi tiết từng rule (tránh 404)
+    return list
+      .map(normalizeRule)
+      .filter((rule) => rule && !rule.isDeleted && !rule.is_deleted)
   },
 
   /**

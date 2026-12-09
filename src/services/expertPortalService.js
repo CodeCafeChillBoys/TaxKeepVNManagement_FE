@@ -17,7 +17,6 @@ function unwrap(res, fallbackMsg) {
  * - POST   /api/v1/expert/bookings/{id}/accept      : Chuyên gia đồng ý tiếp nhận ca tư vấn
  * - POST   /api/v1/expert/bookings/{id}/reject      : Chuyên gia từ chối ca tư vấn (kèm lý do)
  * - GET    /api/v1/bookings/{id}                    : Chi tiết ca tư vấn
- * - GET    /api/v1/bookings/{id}/attachments/{attId}/download : Tải tệp đính kèm
  * - GET    /api/v1/expert-applications/my-application : Xem hồ sơ chuyên gia của tôi
  * - POST   /api/v1/expert-applications/draft        : Lưu bản nháp hồ sơ
  * - POST   /api/v1/expert-applications/avatar       : Tải lên avatar chuyên gia
@@ -57,17 +56,10 @@ export const expertPortalService = {
     return unwrap(res, 'Không thể từ chối ca tư vấn.')
   },
 
-  // ── 4. XEM CHI TIẾT CA TƯ VẤN & TÀI LIỆU ĐÍNH KÈM ───────────────────
+  // ── 4. XEM CHI TIẾT CA TƯ VẤN ────────────────────────────────────────
   getBookingDetail: async (id) => {
     const res = await apiClient.get(`/api/v1/bookings/${id}`)
     return unwrap(res, 'Không thể tải thông tin chi tiết ca tư vấn.')
-  },
-
-  getAttachmentDownloadUrl: async (bookingId, attachmentId) => {
-    const res = await apiClient.get(
-      `/api/v1/bookings/${bookingId}/attachments/${attachmentId}/download`
-    )
-    return unwrap(res, 'Không thể lấy đường dẫn tải tài liệu.')
   },
 
   // ── 5. HỒ SƠ CHUYÊN GIA CỦA TÔI ─────────────────────────────────────
